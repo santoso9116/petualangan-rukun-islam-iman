@@ -1,0 +1,20 @@
+# Unity
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+*.csproj
+*.sln
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+# rahasia & paket rilis
+.env
+*.env
+*.pem
+*.key
+*.tgz

@@ -1,0 +1,27 @@
+# Petualangan Rukun Islam & Rukun Iman — situs statis di container Nginx.
+# Rilis dilakukan dengan mengganti symlink releases/current (tanpa rebuild image / restart).
+name: game
+services:
+  web:
+    image: nginx:alpine
+    container_name: game-web
+    restart: unless-stopped
+    ports:
+      - "8093:80"            # ganti port host sesuai server Anda
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./releases:/srv/releases:ro
+    networks: [game_net]
+    mem_limit: 128m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+networks:
+  game_net:
+    name: game_net

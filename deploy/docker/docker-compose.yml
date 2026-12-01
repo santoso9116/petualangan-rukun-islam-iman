@@ -1,0 +1,21 @@
+# Jalankan dari ROOT repo:  docker compose -f deploy/docker/docker-compose.yml up -d --build
+services:
+  game:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    image: rukun-islam-iman-game:latest
+    container_name: rukun-islam-iman-game
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    read_only: true
+    tmpfs: [/var/cache/nginx, /var/run, /tmp]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    cpus: 0.5
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
