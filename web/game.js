@@ -2,7 +2,7 @@
 // Port dari proyek Unity (Assets/RukunIslam). Semua dunia dibangun dari kode.
 import * as THREE from 'three';
 
-const VERSION = '1.2.0-web';
+const VERSION = '1.3.0-web';
 const V3 = THREE.Vector3;
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -269,22 +269,167 @@ function distToSegment(p, a, b) {
 }
 
 // ------------------------------------------------------------------ pemain
-const ROBE = 0x1a8c80, IHRAM = 0xf8f8f2;
+// Karakter bersendi yang dibangun dari kode: wajah, tangan (siku), kaki (lutut & pergelangan).
+const SKIN = 0xe8c19a, IHRAM = 0xf8f8f2;
+const AV_STYLE = {
+  boy: { shirt: 0x1a8c80, pants: 0x3a3f4a, head: 0x15151a, sleeve: 0x1a8c80 },
+  girl: { shirt: 0xa8577f, pants: 0x4a4a55, head: 0x3d6ea8, sleeve: 0xa8577f },
+};
+let avatarKind = store.get('rk_avatar', 'boy') === 'girl' ? 'girl' : 'boy';
 const player = new THREE.Group();
 const body = new THREE.Group();
-let robe;
+const AV = {};
+let ihramOn = false;
+const capG = (r, len) => new THREE.CapsuleGeometry(r, len, 4, 12);
+const AGEO = {
+  torso: capG(0.2, 0.32), upper: capG(0.06, 0.2), fore: capG(0.055, 0.17), thigh: capG(0.08, 0.26), shin: capG(0.07, 0.26),
+  hand: new THREE.SphereGeometry(0.06, 12, 8), foot: new THREE.BoxGeometry(0.11, 0.07, 0.24), head: new THREE.SphereGeometry(0.2, 26, 18),
+  eye: new THREE.SphereGeometry(0.042, 14, 10), pupil: new THREE.SphereGeometry(0.024, 10, 8), nose: new THREE.SphereGeometry(0.026, 10, 8),
+  mouth: new THREE.TorusGeometry(0.05, 0.011, 6, 14, Math.PI), brow: new THREE.BoxGeometry(0.075, 0.014, 0.02), button: new THREE.SphereGeometry(0.018, 8, 6),
+  ear: new THREE.SphereGeometry(0.045, 10, 8), cheek: new THREE.SphereGeometry(0.034, 10, 8), neck: new THREE.CylinderGeometry(0.07, 0.08, 0.14, 12),
+  hairCap: new THREE.SphereGeometry(0.212, 26, 12, 0, Math.PI * 2, 0, Math.PI * 0.42),
+  hijabTop: new THREE.SphereGeometry(0.235, 26, 10, 0, Math.PI * 2, 0, Math.PI * 0.3),
+  hijabSide: new THREE.SphereGeometry(0.235, 26, 12, Math.PI / 2 + 0.78, Math.PI * 2 - 1.56, Math.PI * 0.3, Math.PI * 0.56),
+  drape: new THREE.CylinderGeometry(0.2, 0.31, 0.3, 22, 1, true),
+  skirt: new THREE.CylinderGeometry(0.17, 0.42, 0.86, 24, 1, true),
+  izar: new THREE.CylinderGeometry(0.2, 0.27, 0.62, 22, 1, true),
+  peci: new THREE.CylinderGeometry(0.17, 0.18, 0.1, 22),
+};
+function matD(color) {
+  const k = color + '|D';
+  let m = matCache.get(k);
+  if (!m) { m = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }); matCache.set(k, m); }
+  return m;
+}
+function part(geo, color, x, y, z, parent, o = {}) {
+  const m = new THREE.Mesh(geo, o.double ? matD(color) : mat(color));
+  m.position.set(x, y, z);
+  if (o.rx) m.rotation.x = o.rx;
+  if (o.rz) m.rotation.z = o.rz;
+  if (o.s) m.scale.set(o.s[0], o.s[1], o.s[2]);
+  m.castShadow = o.cast !== false; m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+function buildAvatar() {
+  while (body.children.length) body.remove(body.children[0]);
+  const st = AV_STYLE[avatarKind], girl = avatarKind === 'girl';
+  const izar = ihramOn && !girl; // ihram laki-laki: dua kain putih (izar & rida'), bahu kanan terbuka
+  const shirt = ihramOn ? IHRAM : st.shirt, pants = izar ? SKIN : st.pants, sleeve = ihramOn ? IHRAM : st.sleeve;
+  const hips = new THREE.Group(); hips.position.y = 0.92; body.add(hips); AV.hips = hips;
+  // kaki: pinggul -> lutut -> pergelangan
+  AV.legs = [-1, 1].map((sd) => {
+    const hip = new THREE.Group(); hip.position.set(0.1 * sd, 0, 0); hips.add(hip);
+    part(AGEO.thigh, pants, 0, -0.2, 0, hip);
+    const knee = new THREE.Group(); knee.position.y = -0.42; hip.add(knee);
+    part(AGEO.shin, pants, 0, -0.2, 0, knee);
+    const ankle = new THREE.Group(); ankle.position.y = -0.44; knee.add(ankle);
+    part(AGEO.foot, ihramOn ? 0x8a6a4a : 0x2b2b2b, 0, -0.015, 0.05, ankle);
+    return { hip, knee, ankle };
+  });
+  // badan
+  const chest = new THREE.Group(); hips.add(chest); AV.chest = chest;
+  part(AGEO.torso, shirt, 0, 0.3, 0, chest, { s: [1.05, 1, 0.75] });
+  if (!girl && !ihramOn) for (let k = 0; k < 3; k++) part(AGEO.button, GOLD, 0, 0.52 - k * 0.1, 0.152, chest, { cast: false });
+  AV.skirt = girl ? part(AGEO.skirt, shirt, 0, -0.4, 0, hips, { double: true, s: [1, 1, 0.88] }) : izar ? part(AGEO.izar, IHRAM, 0, -0.26, 0, hips, { double: true, s: [1, 1, 0.85] }) : null;
+  AV.girl = girl;
+  part(AGEO.neck, SKIN, 0, 0.68, 0, chest);
+  // tangan: bahu -> siku
+  AV.arms = [-1, 1].map((sd) => {
+    const sh = new THREE.Group(); sh.position.set(0.27 * sd, 0.6, 0); chest.add(sh);
+    part(AGEO.upper, izar && sd < 0 ? SKIN : sleeve, 0, -0.16, 0, sh);
+    const el = new THREE.Group(); el.position.y = -0.33; sh.add(el);
+    part(AGEO.fore, izar ? SKIN : sleeve, 0, -0.13, 0, el);
+    part(AGEO.hand, SKIN, 0, -0.29, 0, el);
+    return { sh, el, sd };
+  });
+  // kepala & wajah
+  const head = new THREE.Group(); head.position.y = 0.86; chest.add(head); AV.head = head;
+  part(AGEO.head, SKIN, 0, 0, 0, head);
+  const eyes = new THREE.Group(); head.add(eyes); AV.eyes = eyes;
+  for (const sd of [-1, 1]) {
+    part(AGEO.eye, 0xffffff, 0.07 * sd, 0.025, 0.165, eyes, { s: [1, 1.1, 0.55], cast: false });
+    part(AGEO.pupil, 0x2a1a10, 0.07 * sd, 0.022, 0.19, eyes, { cast: false });
+    part(AGEO.brow, 0x2a1d14, 0.07 * sd, 0.097, 0.178, head, { rz: -0.12 * sd, cast: false });
+    part(AGEO.cheek, 0xf2a5a0, 0.112 * sd, -0.045, 0.15, head, { s: [1, 0.6, 0.5], cast: false });
+    if (!girl) part(AGEO.ear, SKIN, 0.195 * sd, 0, 0, head, { s: [0.5, 1, 0.8], cast: false });
+  }
+  part(AGEO.nose, 0xdcae86, 0, -0.015, 0.2, head, { cast: false });
+  AV.mouth = part(AGEO.mouth, 0x8a3a2a, 0, -0.078, 0.183, head, { rz: Math.PI, cast: false });
+  if (girl) {
+    const hc = ihramOn ? IHRAM : st.head;
+    part(AGEO.hijabTop, hc, 0, 0, -0.005, head, { double: true });
+    part(AGEO.hijabSide, hc, 0, 0, -0.005, head, { double: true });
+    part(AGEO.drape, hc, 0, -0.27, -0.01, head, { double: true });
+  } else {
+    part(AGEO.hairCap, 0x2a1d14, 0, 0.004, -0.01, head, { rx: -0.55 });
+    if (!ihramOn) part(AGEO.peci, st.head, 0, 0.17, -0.01, head); // laki-laki tidak menutup kepala saat ihram
+  }
+}
 function buildPlayer() {
   player.add(body);
-  robe = mk(G.cap, ROBE, 0, 0.8, 0, 1, 1, 1, { parent: body });
-  mk(G.cyl, GOLD, 0, 0.95, 0, 0.84, 0.1, 0.84, { parent: body });
-  mk(G.sph, 0xebc29a, 0, 1.72, 0, 0.52, 0.52, 0.52, { parent: body });
-  mk(G.cyl, 0x15151a, 0, 1.95, 0, 0.45, 0.16, 0.45, { parent: body });
-  mk(G.sph, 0x111111, 0.1, 1.76, 0.23, 0.07, 0.07, 0.07, { parent: body, cast: false });
-  mk(G.sph, 0x111111, -0.1, 1.76, 0.23, 0.07, 0.07, 0.07, { parent: body, cast: false });
+  buildAvatar();
   player.position.set(0, 0, -14);
   scene.add(player);
 }
-const setIhram = (on) => { robe.material = mat(on ? IHRAM : ROBE); };
+const setIhram = (on) => { if (ihramOn === on) return; ihramOn = on; buildAvatar(); };
+
+// Animasi: langkah kaki mengikuti jarak tempuh, ayunan tangan berlawanan, napas, kedip, menoleh, gembira.
+const anim = { phase: 0, blinkT: 2, blink: 0, cheer: 0, oops: 0, look: 0, prevYaw: 0, lean: 0 };
+const avatarCheer = () => { anim.cheer = 0.9; };
+const avatarOops = () => { anim.oops = 0.6; };
+function animateAvatar(dt, speed, t) {
+  if (!AV.legs) return;
+  const run = clamp((speed - 6.5) / 3.5, 0, 1), amp = clamp(speed / 4, 0, 1), idle = 1 - amp;
+  const stride = 1.6 + 0.6 * run;
+  anim.phase += (speed * dt / stride) * Math.PI;
+  const p = anim.phase;
+  const gk = AV.girl ? 0.7 : 1; // langkah lebih kecil saat memakai gamis
+  const A = (0.5 + 0.3 * run) * amp * gk, B = (0.62 + 0.6 * run) * amp * gk;
+  AV.legs.forEach((L, i) => {
+    const ph = i ? p + Math.PI : p, si = Math.sin(ph), co = Math.cos(ph);
+    L.hip.rotation.x = -A * si;
+    L.knee.rotation.x = B * Math.max(0, co) + 0.05 * amp;
+    L.ankle.rotation.x = -(L.hip.rotation.x + L.knee.rotation.x) * 0.85 + 0.25 * amp * Math.max(0, -co) * (si < 0 ? 1 : 0);
+  });
+  const ck = anim.cheer > 0 ? Math.sin(Math.PI * (1 - anim.cheer / 0.9)) : 0;
+  AV.arms.forEach((a, i) => {
+    const ph = i ? p + Math.PI : p;
+    const swing = (0.45 + 0.4 * run) * amp * Math.sin(ph) + 0.05 * Math.sin(t * 1.1 + i) * idle;
+    a.sh.rotation.x = lerp(swing, -2.7, ck);
+    a.sh.rotation.z = a.sd * (0.07 + 0.35 * ck);
+    a.el.rotation.x = lerp(-(0.2 + 0.7 * run) * amp - 0.12, -0.3, ck);
+  });
+  const c = Math.abs(Math.cos(p));
+  body.position.y = (0.035 + 0.05 * run) * amp * c + 0.22 * ck;
+  AV.hips.rotation.y = 0.1 * amp * Math.sin(p);
+  AV.chest.rotation.y = -0.17 * amp * Math.sin(p);
+  AV.chest.scale.y = 1 + 0.014 * Math.sin(t * 2.2) * idle;
+  if (AV.skirt) { AV.skirt.rotation.x = 0.05 * amp * Math.sin(p * 2); AV.skirt.scale.set(1 + 0.04 * amp * Math.abs(Math.sin(p)), 1, 1 + 0.08 * amp * Math.abs(Math.sin(p))); }
+  // condong saat berlari & berbelok
+  const yawRate = deltaRad(anim.prevYaw, player.rotation.y) / Math.max(dt, 1e-3);
+  anim.prevYaw = player.rotation.y;
+  anim.lean += (clamp(-yawRate * 0.05 * amp, -0.16, 0.16) - anim.lean) * (1 - Math.exp(-6 * dt));
+  body.rotation.x = 0.05 * amp + 0.13 * run;
+  body.rotation.z = anim.lean;
+  // kepala menoleh ke arah tujuan (atau melihat sekeliling saat diam)
+  let want = 0;
+  const tg = typeof currentTarget === 'function' ? currentTarget() : null;
+  if (tg) want = clamp(deltaRad(player.rotation.y, Math.atan2(tg.x - player.position.x, tg.z - player.position.z)), -0.5, 0.5) * (0.4 + 0.6 * idle);
+  want += 0.3 * Math.sin(t * 0.6) * idle * (tg ? 0.3 : 1);
+  anim.look += (want - anim.look) * (1 - Math.exp(-4 * dt));
+  AV.head.rotation.y = anim.look - AV.chest.rotation.y - AV.hips.rotation.y;
+  AV.head.rotation.x = -0.04 * amp - 0.25 * ck;
+  if (anim.oops > 0) { AV.head.rotation.y += Math.sin(t * 24) * 0.22 * (anim.oops / 0.6); anim.oops -= dt; }
+  // kedip & senyum
+  anim.blinkT -= dt;
+  if (anim.blinkT <= 0) { anim.blink = 0.13; anim.blinkT = rand(2, 5); }
+  if (anim.blink > 0) anim.blink -= dt;
+  AV.eyes.scale.y = anim.blink > 0 ? 0.12 : 1;
+  const smile = 1 + 0.6 * ck;
+  AV.mouth.scale.set(smile, smile * (anim.oops > 0 ? 0.4 : 1), 1);
+  if (anim.cheer > 0) anim.cheer -= dt;
+}
 const SPAWN = new V3(0, 0, -14);
 
 // ------------------------------------------------------------------ input
@@ -368,8 +513,9 @@ function toast(text, cls = C_GOOD) {
   t.className = 'show ' + cls;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.className = ''; }, 2600 + text.length * 35);
-  if (cls === C_GOOD) { sfx.good(); vibrate(25); if (state === S.ZONE) burst(player.position, 0xffe27a); }
-  else if (cls === C_BAD) { sfx.bad(); vibrate([40, 40, 40]); }
+  if (cls === C_GOOD) { sfx.good(); vibrate(25); if (state === S.ZONE) { burst(player.position, 0xffe27a); avatarCheer(); } }
+  else if (cls === C_BAD) { sfx.bad(); vibrate([40, 40, 40]); avatarOops(); }
+  else if (cls === C_WARN && state === S.ZONE) avatarOops();
 }
 function refreshVisuals() {
   pillars.forEach((p, i) => { p.material = done[i] ? mat(GOLD, true) : mat(MARBLE); });
@@ -388,6 +534,8 @@ function showTitle() {
     <p class="center dalil">${MODE.hadith}</p>
     <p class="center">Jelajahi ${MODE.countWord} gerbang secara berurutan. Di setiap gerbang ada misi seru dan kuis singkat. Setiap rukun yang selesai akan menyalakan satu tiang di ${MODE.pavName}.</p>
     <p class="center"><label>Nama kamu:&nbsp; <input type="text" id="nameInput" maxlength="24" placeholder="mis. Aisyah" value="${esc(playerName)}"></label></p>
+    <p class="center">Karakter: <button class="btn ${avatarKind === 'boy' ? '' : 'alt'} sm" data-act="avatar" data-arg="boy">👦 Putra</button>
+      <button class="btn ${avatarKind === 'girl' ? '' : 'alt'} sm" data-act="avatar" data-arg="girl">👧 Putri</button></p>
     <p class="center"><label class="tg"><input type="checkbox" id="joyToggle" ${showJoy ? 'checked' : ''}> Tampilkan joystick sentuh (HP / tablet)</label></p>
     <div class="row">
       <button class="btn" data-act="start">${any ? 'Lanjutkan Petualangan' : 'Mulai Petualangan'}</button>
@@ -408,6 +556,11 @@ function beginPlay() {
   toast(`Assalamu'alaikum${playerName ? ', ' + esc(playerName) : ''}! Ikuti petunjuk tujuan di atas layar.`);
 }
 actions.start = beginPlay;
+actions.avatar = (k) => {
+  const ni = $('#nameInput'); if (ni) playerName = ni.value;
+  avatarKind = k === 'girl' ? 'girl' : 'boy'; store.set('rk_avatar', avatarKind); buildAvatar();
+  if (state === S.TITLE) showTitle(); else showSettings();
+};
 actions.reset = () => { resetProgress(); beginPlay(); };
 
 function resetProgress() {
@@ -1154,7 +1307,6 @@ const QUIZ = [
 ];
 
 // ================================================================== LOOP
-let walkT = 0;
 const vel = new V3();
 function updatePlayer(dt) {
   let mx = 0, my = 0;
@@ -1178,14 +1330,8 @@ function updatePlayer(dt) {
   player.position.x += vel.x * dt;
   player.position.z += vel.z * dt;
   const speed = Math.hypot(vel.x, vel.z);
-  if (speed > 0.25) {
-    player.rotation.y += deltaRad(player.rotation.y, Math.atan2(vel.x, vel.z)) * (1 - Math.exp(-12 * dt));
-    walkT += dt * speed * 1.5;
-  }
-  const amp = clamp(speed / 6, 0, 1);
-  body.position.y = Math.abs(Math.sin(walkT)) * 0.08 * amp;
-  body.rotation.x = 0.12 * clamp(speed / 10, 0, 1);
-  body.rotation.z = Math.sin(walkT) * 0.035 * amp;
+  if (speed > 0.25) player.rotation.y += deltaRad(player.rotation.y, Math.atan2(vel.x, vel.z)) * (1 - Math.exp(-12 * dt));
+  animateAvatar(dt, speed, clock.elapsedTime);
   // kamera pelan-pelan kembali ke belakang pemain saat memakai joystick
   if (joyId !== null && !drag && speed > 1.5) cam.yaw += deltaRad(cam.yaw, player.rotation.y) * (1 - Math.exp(-0.9 * dt));
   resolve(player.position, 0.4);
@@ -1961,6 +2107,7 @@ function showSettings() {
     ${row('kids', 'Mode Anak (kuis 3 pilihan, misi Puasa lebih mudah)', SET.kids)}
     ${row('joy', 'Joystick sentuh', showJoy)}
     ${row('big', 'Huruf lebih besar', SET.fs > 1)}
+    <p>Karakter: <button class="btn ${avatarKind === 'boy' ? '' : 'alt'} sm" data-act="avatar" data-arg="boy">👦 Putra</button> <button class="btn ${avatarKind === 'girl' ? '' : 'alt'} sm" data-act="avatar" data-arg="girl">👧 Putri</button></p>
     <p>Kualitas grafis: ${['auto', 'low', 'high'].map((q) => `<button class="btn ${SET.quality === q ? '' : 'alt'} sm" data-act="setQ" data-arg="${q}">${qn[q]}</button>`).join(' ')}</p>
     <div class="row"><button class="btn" data-act="panelDone">Selesai</button><button class="btn alt" data-act="switchMode">← Menu utama</button></div>`, false);
 }
@@ -2488,7 +2635,7 @@ resetSun();
 $('#loading').remove();
 requestAnimationFrame(frame);
 const startKey = location.hash.replace('#', '');
-window.__RI = { VERSION, get state() { return state; }, zones, player, done, cam, tryEnter, actions, get activeZone() { return activeZone; }, get mode() { return MODE && MODE.key; } };
+window.__RI = { VERSION, get state() { return state; }, zones, player, done, cam, tryEnter, actions, get activeZone() { return activeZone; }, get mode() { return MODE && MODE.key; }, setIhram };
 if (MODES[startKey]) boot(startKey); else location.replace('./');
 // Ganti mode lewat tautan (#islam / #iman) saat halaman sudah terbuka → muat ulang dengan mode baru
 addEventListener('hashchange', () => { const k = location.hash.replace('#', ''); if (!MODE || k !== Object.keys(MODES).find((m) => MODES[m] === MODE)) location.reload(); });
