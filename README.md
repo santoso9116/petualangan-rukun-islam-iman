@@ -1,34 +1,24 @@
-# Petualangan Rukun Islam & Rukun Iman
+# Game Edukasi Islami — Petualangan Rukun Islam, Rukun Iman, dan lainnya
 
-Game 3D edukasi Islami yang bisa dimainkan langsung di browser, di komputer maupun HP.
-Saat dibuka, pemain memilih **Rukun Islam** (5 misi) atau **Rukun Iman** (6 misi). Setiap rukun punya gerbang sendiri
-berisi penjelasan dan dalil, misi interaktif, lalu kuis singkat. Setelah semua rukun selesai, pemain mendapat sertifikat.
+Kumpulan game edukasi Islami gratis yang dimainkan langsung di browser (komputer maupun HP), plus **Kuis Live** untuk majelis dan kelas.
 
-**Main sekarang:** https://game.santosoid.com — tautan langsung: [`/#islam`](https://game.santosoid.com/#islam) · [`/#iman`](https://game.santosoid.com/#iman)
+**Main sekarang:** https://game.santosoid.com
 
-## Isi game
-
-### Rukun Islam
-| # | Rukun | Misi |
+| Kategori | Game | Isi |
 |---|---|---|
-| 1 | Syahadat | Rangkai potongan dua kalimat syahadat sesuai urutan |
-| 2 | Shalat | Kunjungi 5 waktu shalat berurutan; langit & matahari ikut berubah; hitung 17 rakaat |
-| 3 | Zakat | Antar beras zakat fitrah dari lumbung ke rumah fakir, miskin, dan gharim |
-| 4 | Puasa | Bertahan dari Imsak hingga Maghrib: kumpulkan amal baik, hindari godaan |
-| 5 | Haji | Berihram, tawaf 7 putaran berlawanan arah jarum jam, lalu sa'i 7 kali Shafa–Marwah |
+| Petualangan 3D | **Rukun Islam** (`/play.html#islam`) | Syahadat, Shalat (siklus matahari), Zakat, Puasa, Haji |
+| | **Rukun Iman** (`/play.html#iman`) | Allah (Asmaul Husna), Malaikat, Kitab, Rasul (25 nabi), Hari Akhir, Qada & Qadar |
+| | **Manasik Haji & Umrah** (`/play.html#manasik`) | Ihram & talbiyah, wukuf, mabit Muzdalifah, melontar jumrah, tawaf ifadhah, sa'i & tahallul |
+| Mini game | **Huruf Hijaiyah** | 29 huruf + membaca fathah/kasrah/dhammah, 4 level |
+| | **Asmaul Husna** | Kartu memori 99 nama Allah beserta artinya, 17 level |
+| | **Doa Harian** | 15 doa: cocokkan situasi lalu susun lafaznya (Arab, latin, arti, sumber) |
+| | **Wudhu & Shalat** | Urutan wudhu, rukun wudhu, gerakan & bacaan shalat |
+| Edisi spesial | **Edisi Ramadhan** | 30 hari misi: pelajaran, kuis, dan checklist amalan |
+| | **Jejak Hijrah** | Peta perjalanan Makkah → Gua Tsur → Quba → Madinah dengan kisah & kuis |
+| Majelis & kelas | **Kuis Live** (`/live.html`) | Ustadz/guru menampilkan soal di layar, jamaah menjawab dari HP (kode + QR), skor kecepatan, soal bawaan atau buatan sendiri |
 
-### Rukun Iman
-| # | Rukun | Misi |
-|---|---|---|
-| 1 | Allah | Tafakur: temukan 6 tanda kebesaran Allah dan kenali Asmaul Husna |
-| 2 | Malaikat | Cocokkan tugas dengan nama 10 malaikat yang wajib diketahui |
-| 3 | Kitab-kitab | Perpustakaan: urutkan Taurat → Zabur → Injil → Al-Qur'an |
-| 4 | Rasul-rasul | Telusuri jejak 25 nabi & rasul berurutan, lalu kumpulkan 4 sifat wajib rasul |
-| 5 | Hari Akhir | Lalui barzakh → ba'ats → mahsyar → hisab → mizan (dengan bekal amal saleh) → shirath |
-| 6 | Qada & Qadar | Ikhtiar (menyiram tanaman), doa, lalu tawakal; hasilnya mengajarkan syukur atau sabar |
-
-Fitur lain: kuis 3 soal acak per rukun, sertifikat yang bisa diunduh (PNG), joystick sentuh untuk HP, progres tersimpan di browser,
-teks Arab untuk kalimat syahadat.
+Fitur bersama: sertifikat PNG, progres tersimpan di browser, narasi suara (Web Speech API), mode anak, ukuran huruf, kontrol sentuh,
+kualitas grafis otomatis, panah & pilar penunjuk tujuan, efek suara/partikel/confetti, buku catatan materi.
 
 **Adab visual:** malaikat dan para nabi tidak digambarkan; mereka hanya diwakili nama, cahaya, dan simbol.
 Gambaran alam akhirat hanyalah simbol untuk belajar.
@@ -38,27 +28,30 @@ Gambaran alam akhirat hanyalah simbol untuk belajar.
 ## Struktur repo
 
 ```
-web/            Versi web 3D (Three.js) — yang sedang live. Tanpa build step.
-unity/Assets/   Proyek Unity (Rukun Islam): skrip C# + menu Setup & Build WebGL. Lihat unity/README.md.
-deploy/server/  Deploy produksi: container Nginx + rilis via symlink + skrip reverse proxy/TLS.
-deploy/docker/  Alternatif: image Docker mandiri berisi game.
+web/                 Situs yang sedang live (tanpa build step)
+  index.html         Menu utama (hub) semua game
+  play.html, game.js Mesin 3D Three.js: mode Rukun Islam, Rukun Iman, Manasik
+  *.html + js/       Mini game, Edisi Ramadhan, Jejak Hijrah, Kuis Live (js/common.js = utilitas bersama)
+live/server.js       Server Kuis Live (Node tanpa dependensi, SSE + JSON)
+tools/               build-live-bank.mjs: membuat bank soal Kuis Live dari soal-soal game
+unity/Assets/        Proyek Unity (Rukun Islam): skrip C# + menu Setup & Build WebGL. Lihat unity/README.md.
+deploy/server/       Deploy produksi: Nginx + Kuis Live (docker compose), rilis via symlink, skrip reverse proxy/TLS
+deploy/docker/       Alternatif: image Docker mandiri berisi situs statis
 ```
 
-## Jalankan lokal (versi web)
+## Jalankan lokal
 ```bash
-cd web
-python3 -m http.server 8080
-# buka http://localhost:8080
+cd web && python3 -m http.server 8080          # semua game kecuali Kuis Live
+# Kuis Live butuh server + proxy /api/live — paling mudah dengan docker compose di deploy/server (lihat README di sana)
 ```
 Harus lewat server HTTP (bukan `file://`) karena memakai ES module.
 
 ## Ubah isi
-Semua ada di `web/game.js`:
-- **Soal kuis:** `QUIZ` (Rukun Islam) dan `QUIZ_IMAN` (Rukun Iman).
-- **Teks materi & dalil:** properti `intro`, `dalil`, `mission`, `completion` di tiap kelas zona (`SyahadatZone`, `AllahZone`, ...).
-- **Judul, warna, daftar rukun:** objek `MODES`.
+- **Game 3D** (`web/game.js`): soal `QUIZ`, `QUIZ_IMAN`, `QUIZ_MANASIK`; materi & dalil di properti `intro`, `dalil`, `mission`, `completion` tiap kelas zona; pengaturan mode di `MODES`.
+- **Mini game**: data ada di bagian atas tiap file `web/js/*.js` (`H`, `AH`, `DOA`, `WUDHU`, `DAYS`, `STOPS`, ...).
+- **Bank soal Kuis Live**: jalankan `node tools/build-live-bank.mjs` setelah mengubah soal game.
 
-Setelah mengubah, naikkan versi `game.js?v=` di `web/index.html` agar browser pemain mengambil file terbaru.
+Setelah mengubah, naikkan `?v=` pada skrip/CSS di halaman HTML agar browser pemain mengambil file terbaru.
 
 ## Deploy
 - **Produksi (rilis tanpa restart):** lihat [`deploy/server/README.md`](deploy/server/README.md).
@@ -67,9 +60,10 @@ Setelah mengubah, naikkan versi `game.js?v=` di `web/index.html` agar browser pe
   docker build -f deploy/docker/Dockerfile -t rukun-islam-iman-game .
   docker run -d -p 8080:8080 rukun-islam-iman-game
   ```
-Server cukup kecil (situs statis): 1 vCPU / 512 MB sudah lebih dari cukup; game berjalan di perangkat pemain.
-Ukuran unduhan sekitar 245 KB (gzip).
+Server cukup kecil: situs statis + satu proses Node kecil untuk Kuis Live (masing-masing dibatasi 128 MB RAM).
+Game berjalan di perangkat pemain; game 3D sekitar 250 KB (gzip), mini game di bawah 60 KB.
 
 ## Kredit
 - [Three.js](https://threejs.org) r170 — lisensi MIT (`web/vendor/LICENSE-three.txt`).
+- [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) oleh Kazuhiko Arase — lisensi MIT (`web/vendor/LICENSE-qrcode.txt`).
 - Dibuat oleh SentraOps untuk dakwah dan edukasi.

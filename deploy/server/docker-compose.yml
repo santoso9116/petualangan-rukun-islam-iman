@@ -1,5 +1,5 @@
-# Petualangan Rukun Islam & Rukun Iman — situs statis di container Nginx.
-# Rilis dilakukan dengan mengganti symlink releases/current (tanpa rebuild image / restart).
+# Petualangan Rukun Islam & Iman — situs statis (Nginx) + server Kuis Live (Node).
+# Rilis situs dilakukan dengan mengganti symlink releases/current (tanpa restart).
 name: game
 services:
   web:
@@ -22,6 +22,34 @@ services:
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
+
+  live:
+    image: node:22-alpine
+    container_name: game-live
+    restart: unless-stopped
+    working_dir: /app
+    command: ["node", "server.js"]
+    user: "node"
+    environment:
+      - PORT=3000
+      - TRUSTED_HOPS=2     # proxy publik + nginx game-web
+    volumes:
+      - ./live:/app:ro
+    networks: [game_net]   # tidak mem-publish port; hanya diakses lewat game-web
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/live/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
 networks:
   game_net:
     name: game_net

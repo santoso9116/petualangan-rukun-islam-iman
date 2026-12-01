@@ -2,7 +2,7 @@
 // Port dari proyek Unity (Assets/RukunIslam). Semua dunia dibangun dari kode.
 import * as THREE from 'three';
 
-const VERSION = '1.1.0-web';
+const VERSION = '1.2.0-web';
 const V3 = THREE.Vector3;
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -17,6 +17,10 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* abaikan */ } },
 };
+const SET = Object.assign({ sound: true, tts: false, fs: 1, kids: false, quality: 'auto' }, store.get('rk_settings', {}));
+const saveSet = () => { store.set('rk_settings', SET); applyFs(); };
+function applyFs() { document.documentElement.style.setProperty('--fs', String(SET.fs || 1)); }
+const vibrate = (p) => { try { if (SET.sound && navigator.vibrate) navigator.vibrate(p); } catch (e) { /* */ } };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ------------------------------------------------------------------ warna
@@ -118,6 +122,8 @@ function resolve(p, r) {
 
 // ------------------------------------------------------------------ label melayang & animasi
 const labelRoot = $('#labels');
+let LABEL_SCALE = innerWidth < 700 ? 0.7 : 1;
+addEventListener('resize', () => { LABEL_SCALE = innerWidth < 700 ? 0.7 : 1; });
 const labels = [];
 function label(obj, html, o = {}) {
   const el = document.createElement('div');
@@ -138,10 +144,10 @@ function updateLabels() {
     _v.y += L.y;
     const dist = _v.distanceTo(camera.position);
     _v.project(camera);
-    if (state === S.TITLE || _v.z > 1 || dist > L.max) { L.el.style.display = 'none'; continue; }
+    if (state === S.TITLE || _v.z > 1 || dist > L.max * LABEL_SCALE) { L.el.style.display = 'none'; continue; }
     L.el.style.display = 'block';
     L.el.style.transform = `translate(${(_v.x * 0.5 + 0.5) * w}px, ${(-_v.y * 0.5 + 0.5) * h}px) translate(-50%, -50%)`;
-    L.el.style.opacity = clamp((L.max - dist) / 8, 0, 1);
+    L.el.style.opacity = clamp((L.max * LABEL_SCALE - dist) / 8, 0, 1);
   }
 }
 const bobbers = [];
@@ -158,6 +164,7 @@ function updateBobbers(t, dt) {
 // ------------------------------------------------------------------ suara kecil (WebAudio)
 let actx = null;
 function beep(f = 660, d = 0.12, type = 'sine', v = 0.06) {
+  if (!SET.sound) return;
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     const o = actx.createOscillator(), g = actx.createGain();
@@ -264,14 +271,16 @@ function distToSegment(p, a, b) {
 // ------------------------------------------------------------------ pemain
 const ROBE = 0x1a8c80, IHRAM = 0xf8f8f2;
 const player = new THREE.Group();
+const body = new THREE.Group();
 let robe;
 function buildPlayer() {
-  robe = mk(G.cap, ROBE, 0, 0.8, 0, 1, 1, 1, { parent: player });
-  mk(G.cyl, GOLD, 0, 0.95, 0, 0.84, 0.1, 0.84, { parent: player });
-  mk(G.sph, 0xebc29a, 0, 1.72, 0, 0.52, 0.52, 0.52, { parent: player });
-  mk(G.cyl, 0x15151a, 0, 1.95, 0, 0.45, 0.16, 0.45, { parent: player });
-  mk(G.sph, 0x111111, 0.1, 1.76, 0.23, 0.07, 0.07, 0.07, { parent: player, cast: false });
-  mk(G.sph, 0x111111, -0.1, 1.76, 0.23, 0.07, 0.07, 0.07, { parent: player, cast: false });
+  player.add(body);
+  robe = mk(G.cap, ROBE, 0, 0.8, 0, 1, 1, 1, { parent: body });
+  mk(G.cyl, GOLD, 0, 0.95, 0, 0.84, 0.1, 0.84, { parent: body });
+  mk(G.sph, 0xebc29a, 0, 1.72, 0, 0.52, 0.52, 0.52, { parent: body });
+  mk(G.cyl, 0x15151a, 0, 1.95, 0, 0.45, 0.16, 0.45, { parent: body });
+  mk(G.sph, 0x111111, 0.1, 1.76, 0.23, 0.07, 0.07, 0.07, { parent: body, cast: false });
+  mk(G.sph, 0x111111, -0.1, 1.76, 0.23, 0.07, 0.07, 0.07, { parent: body, cast: false });
   player.position.set(0, 0, -14);
   scene.add(player);
 }
@@ -338,8 +347,15 @@ const unlocked = (i) => i === 0 || done[i - 1] || done[i];
 
 // ------------------------------------------------------------------ UI dasar
 const modal = $('#modal'), card = $('#card');
-function openPanel(html) { card.innerHTML = html; modal.classList.remove('hidden'); card.scrollTop = 0; }
-function closePanel() { modal.classList.add('hidden'); card.innerHTML = ''; }
+function openPanel(html, speakIt = true) {
+  card.innerHTML = (TTS_OK ? '<button class="iconbtn ttsb no-tts" data-act="speak" title="Bacakan">🔊</button>' : '') + html;
+  card.style.zoom = SET.fs > 1 ? SET.fs : '';
+  modal.classList.remove('hidden');
+  card.classList.remove('anim'); void card.offsetWidth; card.classList.add('anim');
+  card.scrollTop = 0;
+  if (speakIt && SET.tts) speakCard(); else stopSpeak();
+}
+function closePanel() { modal.classList.add('hidden'); card.innerHTML = ''; stopSpeak(); }
 const actions = {};
 card.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
@@ -352,7 +368,8 @@ function toast(text, cls = C_GOOD) {
   t.className = 'show ' + cls;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.className = ''; }, 2600 + text.length * 35);
-  if (cls === C_GOOD) sfx.good(); else if (cls === C_BAD) sfx.bad();
+  if (cls === C_GOOD) { sfx.good(); vibrate(25); if (state === S.ZONE) burst(player.position, 0xffe27a); }
+  else if (cls === C_BAD) { sfx.bad(); vibrate([40, 40, 40]); }
 }
 function refreshVisuals() {
   pillars.forEach((p, i) => { p.material = done[i] ? mat(GOLD, true) : mat(MARBLE); });
@@ -376,7 +393,7 @@ function showTitle() {
       <button class="btn" data-act="start">${any ? 'Lanjutkan Petualangan' : 'Mulai Petualangan'}</button>
       ${any ? '<button class="btn alt" data-act="reset">Mulai dari Awal</button>' : ''}
     </div>
-    <div class="row"><button class="btn alt" data-act="switchMode">Pilih game lain (${MODES[MODE.other].short})</button></div>
+    <div class="row"><button class="btn alt" data-act="settings">⚙️ Pengaturan</button><button class="btn alt" data-act="switchMode">← Menu utama (semua game)</button></div>
     <p class="center" style="font-size:13px;color:var(--muted)">Kontrol: WASD/panah untuk berjalan, Shift untuk lari, seret layar untuk memutar kamera. Di HP: joystick kiri bawah, seret layar untuk kamera.</p>`);
 }
 function beginPlay() {
@@ -387,6 +404,7 @@ function beginPlay() {
   store.set('ri_touch', showJoy);
   closePanel();
   state = S.EXPLORE;
+  startAmbient();
   toast(`Assalamu'alaikum${playerName ? ', ' + esc(playerName) : ''}! Ikuti petunjuk tujuan di atas layar.`);
 }
 actions.start = beginPlay;
@@ -400,7 +418,7 @@ function resetProgress() {
 }
 
 function tryEnter(z) {
-  if (!unlocked(z.index)) { toast(`Gerbang ini masih terkunci. Selesaikan Rukun ke-${z.index} (${TITLES[z.index - 1]}) terlebih dahulu.`, C_WARN); return; }
+  if (!unlocked(z.index)) { toast(`Gerbang ini masih terkunci. Selesaikan ${MODE.unit} ke-${z.index} (${TITLES[z.index - 1]}) terlebih dahulu.`, C_WARN); return; }
   pendingZone = z;
   state = S.INTRO;
   openPanel(`
@@ -439,6 +457,11 @@ actions.msgOk = () => {
 function startQuiz(z) {
   activeZone = z;
   quiz = shuffle(MODE.quiz[z.index].slice()).slice(0, 3);
+  if (SET.kids) quiz = quiz.map((q) => {
+    const wrong = shuffle(q.o.map((_, i) => i).filter((i) => i !== q.a)).slice(0, 2);
+    const keep = shuffle([q.a, ...wrong]);
+    return { ...q, o: keep.map((i) => q.o[i]), a: keep.indexOf(q.a) };
+  });
   qIndex = 0; picked = -1; firstTry = true;
   state = S.QUIZ;
   renderQuiz();
@@ -475,10 +498,12 @@ function completeZone(z) {
   activeZone = null;
   if (done.every(Boolean)) { showFinish(); return; }
   const next = done.findIndex((d) => !d);
-  showMessage(`Rukun ke-${z.index + 1} (${z.title}) selesai!`,
+  confetti(60);
+  showMessage(`${MODE.unit} ke-${z.index + 1} (${z.title}) selesai!`,
     `<p>Alhamdulillah! Tiang ke-${z.index + 1} di ${MODE.pavName} kini bercahaya keemasan.</p>` +
-    (next >= 0 ? `<p>Lanjutkan perjalananmu ke <b>Gerbang Rukun ke-${next + 1}: ${TITLES[next]}</b>.</p>` : ''),
-    'Lanjut Menjelajah', null);
+    (next >= 0 ? `<p>Lanjutkan perjalananmu ke <b>Gerbang ${MODE.unit} ke-${next + 1}: ${TITLES[next]}</b>.</p>
+      <div class="row"><button class="btn gold" data-act="tpNext" data-arg="${next}">⚡ Langsung ke Gerbang ${next + 1}</button></div>` : ''),
+    'Jalan Sendiri', null);
 }
 function abortZone(msg) {
   if (activeZone) activeZone.abort();
@@ -488,7 +513,11 @@ function abortZone(msg) {
   state = S.EXPLORE;
   toast(msg, C_WARN);
 }
-function onInteract() { if (state === S.EXPLORE && nearZone) tryEnter(nearZone); }
+function onInteract() {
+  if (state === S.EXPLORE && nearZone) tryEnter(nearZone);
+  else if (state === S.ZONE && activeZone && activeZone.act) activeZone.act();
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-zact]'); if (b) { e.preventDefault(); onInteract(); } });
 function onCancel() { if (state === S.ZONE) abortZone('Misi dibatalkan. Kamu bisa mencobanya lagi kapan saja.'); }
 $('#exitBtn').addEventListener('click', onCancel);
 $('#promptBtn').addEventListener('click', onInteract);
@@ -512,7 +541,8 @@ function showFinish() {
       <button class="btn alt" data-act="again">Jelajah Lagi</button>
       <button class="btn alt" data-act="restart">Main dari Awal</button>
     </div>
-    <div class="row"><button class="btn alt" data-act="switchMode">Main game ${MODES[MODE.other].short}</button></div>`);
+    <div class="row"><button class="btn alt" data-act="switchMode">← Menu utama (game lainnya)</button></div>`);
+  confetti(120);
 }
 actions.again = () => { closePanel(); state = S.EXPLORE; };
 actions.restart = () => { closePanel(); resetProgress(); showTitle(); };
@@ -542,6 +572,7 @@ let lastObj = '', lastTarget = '', lastPrompt = '';
 function updateHUD() {
   const inGame = state !== S.TITLE;
   $('#progress').classList.toggle('hidden', !inGame);
+  $('#tools').classList.toggle('hidden', !inGame || !(playing() || state === S.FINISH));
   $('#help').classList.toggle('hidden', !playing() || showJoy);
   $('#joy').classList.toggle('hidden', !(playing() && showJoy));
   document.body.classList.toggle('inzone', state === S.ZONE);
@@ -549,7 +580,7 @@ function updateHUD() {
   const objEl = $('#objective');
   if (state === S.ZONE && activeZone) {
     objEl.classList.remove('hidden');
-    $('#objTitle').textContent = `Misi Rukun ke-${activeZone.index + 1}: ${activeZone.title}`;
+    $('#objTitle').textContent = `Misi ${MODE.unit} ke-${activeZone.index + 1}: ${activeZone.title}`;
     const o = activeZone.objective();
     if (o !== lastObj) { $('#objBody').innerHTML = o; lastObj = o; }
   } else objEl.classList.add('hidden');
@@ -564,7 +595,7 @@ function updateHUD() {
     const fwd = (fx * tx + fz * tz) / Math.max(dist, 1e-3);
     const side = -fz * tx + fx * tz; // > 0 = kanan
     const arah = fwd > 0.86 ? 'di depanmu' : fwd < -0.86 ? 'di belakangmu' : side > 0 ? 'di sebelah kanan' : 'di sebelah kiri';
-    const s = `Tujuan: <b>Gerbang Rukun ke-${next + 1} — ${z.title}</b> (${Math.round(dist)} m, ${arah})`;
+    const s = `Tujuan: <b>Gerbang ${MODE.unit} ke-${next + 1} — ${z.title}</b> (${Math.round(dist)} m, ${arah})`;
     if (s !== lastTarget) { tEl.innerHTML = s; lastTarget = s; }
     tEl.classList.remove('hidden');
   } else tEl.classList.add('hidden');
@@ -572,9 +603,9 @@ function updateHUD() {
   const pEl = $('#prompt');
   if (state === S.EXPLORE && nearZone) {
     const i = nearZone.index, can = unlocked(i);
-    const s = !can ? `Gerbang Rukun ke-${i + 1}: <b>${nearZone.title}</b> masih terkunci.<br>Selesaikan Rukun ke-${i} (${TITLES[i - 1]}) dulu.`
-      : done[i] ? `Rukun ke-${i + 1}: <b>${nearZone.title}</b> sudah selesai. Mau mengulang?`
-      : `Gerbang Rukun ke-${i + 1}: <b>${nearZone.title}</b>`;
+    const s = !can ? `Gerbang ${MODE.unit} ke-${i + 1}: <b>${nearZone.title}</b> masih terkunci.<br>Selesaikan ${MODE.unit} ke-${i} (${TITLES[i - 1]}) dulu.`
+      : done[i] ? `${MODE.unit} ke-${i + 1}: <b>${nearZone.title}</b> sudah selesai. Mau mengulang?`
+      : `Gerbang ${MODE.unit} ke-${i + 1}: <b>${nearZone.title}</b>`;
     const key = s + can + done[i];
     if (key !== lastPrompt) {
       $('#promptText').innerHTML = s;
@@ -619,7 +650,7 @@ class Zone {
     }
     mk(G.box, stone, b.x, 5.3, b.z, 6.8, 0.7, 1.1, { ry: this.ang });
     this.beacon = mk(G.sph, this.color, b.x, 6.4, b.z, 1.3, 1.3, 1.3, { glow: true });
-    label(this.beacon, `Rukun ke-${this.index + 1}<br><span style="font-size:19px">${this.title}</span>`, { y: 1.5, max: 95 });
+    label(this.beacon, `${MODE.unit} ke-${this.index + 1}<br><span style="font-size:19px">${this.title}</span>`, { y: 1.5, max: 95 });
     this.buildStatic();
   }
   buildStatic() {}
@@ -629,6 +660,7 @@ class Zone {
   finish() { this.cleanup(); onZoneObjectiveDone(this); }
   restart() { if (this.onCleanup) this.onCleanup(); if (this.dyn) scene.remove(this.dyn); this.dyn = new THREE.Group(); scene.add(this.dyn); this.onBegin(); }
   orb(p, color, text, size = 1.1, y = 0) {
+    p = p.clone(); resolve(p, 1.0); // jangan sampai muncul di dalam bangunan
     const m = mk(G.sph, color, p.x, 1.3 + y, p.z, size, size, size, { glow: true, parent: this.dyn, cast: false });
     bob(m);
     if (text) label(m, text, { y: 1.0, max: 40 });
@@ -883,7 +915,7 @@ class PuasaZone extends Zone {
   objective() {
     const f = clamp(this.t / PuasaZone.DUR, 0, 1), n = Math.round(f * 20);
     const bar = `<span style="color:var(--gold)">${'|'.repeat(n)}</span><span style="color:#556b66">${'|'.repeat(20 - n)}</span>`;
-    const hs = `<span style="color:#ff7070">${'♥'.repeat(Math.max(0, this.hearts))}</span><span style="color:#556b66">${'♥'.repeat(Math.max(0, 3 - this.hearts))}</span>`;
+    const hs = `<span style="color:#ff7070">${'♥'.repeat(Math.max(0, this.hearts))}</span><span style="color:#556b66">${'♥'.repeat(Math.max(0, (SET.kids ? 5 : 3) - this.hearts))}</span>`;
     return `Imsak <span style="font-family:monospace;letter-spacing:-1px">${bar}</span> Maghrib (${Math.ceil(PuasaZone.DUR - this.t)} dtk)<br>Amal baik: <b>${this.amal}</b> / ${PuasaZone.NEED} &nbsp;&nbsp; Nyawa: ${hs}`;
   }
   buildStatic() {
@@ -903,10 +935,10 @@ class PuasaZone extends Zone {
   }
   onBegin() {
     this.goods = []; this.bads = [];
-    this.t = 0; this.spawnT = 0.5; this.hitCd = 1; this.hearts = 3; this.amal = 0;
+    this.t = 0; this.spawnT = 0.5; this.hitCd = 1; this.hearts = SET.kids ? 5 : 3; this.amal = 0;
     PuasaZone.BAD.forEach((n, k) => {
       const p = this.polar(45 + k * 90, PuasaZone.ARENA);
-      const m = mk(G.sph, 0xf24040, p.x, 1, p.z, 1.3, 1.3, 1.3, { glow: true, parent: this.dyn, cast: false });
+      const m = mk(G.box, 0xf24040, p.x, 1, p.z, 1.05, 1.05, 1.05, { glow: true, parent: this.dyn, cast: false });
       label(m, n, { y: 1.1, max: 35, cls: 'bad' });
       this.bads.push({ m, n });
     });
@@ -939,7 +971,7 @@ class PuasaZone extends Zone {
     }
 
     this.hitCd -= dt;
-    const speed = 2.4 + 1.4 * f;
+    const speed = (SET.kids ? 0.6 : 1) * (2.4 + 1.4 * f);
     for (let i = 0; i < this.bads.length; i++) {
       const b = this.bads[i], pos = b.m.position;
       const tgt = inArena ? pp : this.center;
@@ -953,6 +985,7 @@ class PuasaZone extends Zone {
       }
       pos.x += mx * dt; pos.z += mz * dt;
       pos.y = 1 + Math.sin(performance.now() / 333 + i) * 0.2;
+      b.m.rotation.y += dt * 2; b.m.rotation.x += dt * 1.3;
       if (inArena && this.hitCd <= 0 && flatDist(pos, pp) < 1.3) {
         this.hearts--; this.hitCd = 1.2;
         const np = this.polar(Math.random() * 360, A);
@@ -1122,6 +1155,7 @@ const QUIZ = [
 
 // ================================================================== LOOP
 let walkT = 0;
+const vel = new V3();
 function updatePlayer(dt) {
   let mx = 0, my = 0;
   if (playing()) {
@@ -1136,14 +1170,24 @@ function updatePlayer(dt) {
   const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw);
   const dx = fx * my - fz * mx, dz = fz * my + fx * mx;
   const run = K('ShiftLeft', 'ShiftRight') || Math.hypot(joyV.x, joyV.y) > 0.93;
-  const sp = run ? 10 : 6;
-  if (len > 0.05) {
-    player.rotation.y += deltaRad(player.rotation.y, Math.atan2(dx, dz)) * (1 - Math.exp(-14 * dt));
-    player.position.x += dx * sp * dt;
-    player.position.z += dz * sp * dt;
-    walkT += dt * sp * 1.4;
-    robe.position.y = 0.8 + Math.abs(Math.sin(walkT)) * 0.06;
-  } else robe.position.y = 0.8;
+  const base = run ? 10 : 6;
+  // percepatan & perlambatan halus
+  const k = 1 - Math.exp(-(len > 0.05 ? 9 : 12) * dt);
+  vel.x += (dx * base - vel.x) * k;
+  vel.z += (dz * base - vel.z) * k;
+  player.position.x += vel.x * dt;
+  player.position.z += vel.z * dt;
+  const speed = Math.hypot(vel.x, vel.z);
+  if (speed > 0.25) {
+    player.rotation.y += deltaRad(player.rotation.y, Math.atan2(vel.x, vel.z)) * (1 - Math.exp(-12 * dt));
+    walkT += dt * speed * 1.5;
+  }
+  const amp = clamp(speed / 6, 0, 1);
+  body.position.y = Math.abs(Math.sin(walkT)) * 0.08 * amp;
+  body.rotation.x = 0.12 * clamp(speed / 10, 0, 1);
+  body.rotation.z = Math.sin(walkT) * 0.035 * amp;
+  // kamera pelan-pelan kembali ke belakang pemain saat memakai joystick
+  if (joyId !== null && !drag && speed > 1.5) cam.yaw += deltaRad(cam.yaw, player.rotation.y) * (1 - Math.exp(-0.9 * dt));
   resolve(player.position, 0.4);
   const r = Math.hypot(player.position.x, player.position.z);
   if (r > 118) { player.position.x *= 118 / r; player.position.z *= 118 / r; }
@@ -1155,14 +1199,24 @@ function updatePlayer(dt) {
     abortZone('Kamu keluar dari area misi. Masuk lagi lewat gerbangnya ya.');
   }
 }
-const _f = new V3(), _focus = new V3(), _want = new V3();
+const _f = new V3(), _focus = new V3(), _want = new V3(), _dir = new V3();
+const ray = new THREE.Raycaster();
+let occluders = [];
 function updateCamera(dt) {
   let dist, pitch;
   if (state === S.TITLE) { cam.yaw += dt * 0.14; _focus.set(0, 4, 0); dist = 32; pitch = 16 * DEG; }
   else { _focus.copy(player.position).y += 1.6; dist = cam.dist; pitch = cam.pitch; }
   _f.set(Math.sin(cam.yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(cam.yaw) * Math.cos(pitch));
   _want.copy(_focus).addScaledVector(_f, -dist);
-  camera.position.lerp(_want, 1 - Math.exp(-10 * dt));
+  let close = false;
+  if (state !== S.TITLE && occluders.length) {
+    _dir.copy(_want).sub(_focus);
+    const d = _dir.length(); _dir.divideScalar(d);
+    ray.set(_focus, _dir); ray.far = d;
+    const hit = ray.intersectObjects(occluders, false)[0];
+    if (hit) { _want.copy(_focus).addScaledVector(_dir, Math.max(3.2, hit.distance - 0.4)); close = true; }
+  }
+  camera.position.lerp(_want, 1 - Math.exp(-(close ? 18 : 10) * dt));
   camera.lookAt(_focus);
 }
 
@@ -1172,8 +1226,11 @@ function frame() {
   updatePlayer(dt);
   if (state === S.ZONE && activeZone && activeZone.active) activeZone.tick(dt);
   updateBobbers(t, dt);
+  updateParticles(dt);
+  updateGuide(t);
   updateCamera(dt);
   updateSunPos();
+  monitorQuality(dt);
   renderer.render(scene, camera);
   updateLabels();
   updateHUD();
@@ -1762,10 +1819,584 @@ const QUIZ_IMAN = [
   ],
 ];
 
+// ================================================================== UX: partikel, penunjuk arah, kualitas, suara latar, narasi
+const parts = [];
+const PGEO = new THREE.SphereGeometry(0.09, 6, 4);
+function burst(p, color = 0xffe27a, n = 16) {
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(PGEO, mat(color, true));
+    m.position.set(p.x, (p.y || 0) + 1.4, p.z);
+    scene.add(m);
+    const a = Math.random() * 6.28, u = rand(1.5, 4);
+    parts.push({ m, vx: Math.cos(a) * u, vy: rand(2, 5), vz: Math.sin(a) * u, life: 0.8 });
+  }
+}
+function updateParticles(dt) {
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const q = parts[i];
+    q.life -= dt; q.vy -= 9 * dt;
+    q.m.position.x += q.vx * dt; q.m.position.y += q.vy * dt; q.m.position.z += q.vz * dt;
+    q.m.scale.setScalar(Math.max(0.01, q.life / 0.8));
+    if (q.life <= 0) { scene.remove(q.m); parts.splice(i, 1); }
+  }
+}
+function confetti(n = 80) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cols = ['#ffcc47', '#39c46a', '#4099f2', '#ff6fa8', '#ffffff', '#9e66e6'];
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('i');
+    c.className = 'confetti';
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.background = cols[i % cols.length];
+    c.style.animationDuration = 2 + Math.random() * 2.5 + 's';
+    c.style.animationDelay = Math.random() * 0.6 + 's';
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 5500);
+  }
+}
+
+// Panah emas di depan pemain + pilar cahaya di tujuan
+const guide = new THREE.Group();
+let beam = null;
+function buildGuide() {
+  const a = new THREE.Mesh(G.cone, mat(GOLD, true));
+  a.scale.set(0.45, 0.8, 0.45); a.rotation.x = Math.PI / 2;
+  guide.add(a); guide.visible = false; scene.add(guide);
+  beam = new THREE.Mesh(G.cyl, new THREE.MeshBasicMaterial({ color: 0xfff2a8, transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending }));
+  beam.scale.set(1.1, 40, 1.1); beam.visible = false; scene.add(beam);
+}
+function currentTarget() {
+  if (state === S.EXPLORE) { const n = done.findIndex((d) => !d); return n >= 0 && zones[n] ? zones[n].gatePos : null; }
+  if (state === S.ZONE && activeZone && activeZone.target) return activeZone.target() || null;
+  return null;
+}
+function updateGuide(t) {
+  const tg = currentTarget();
+  const show = !!tg && flatDist(tg, player.position) > 2.6;
+  guide.visible = show; beam.visible = !!tg;
+  if (!tg) return;
+  beam.position.set(tg.x, 20, tg.z);
+  beam.material.opacity = 0.18 + Math.sin(t * 3) * 0.07;
+  if (!show) return;
+  const dx = tg.x - player.position.x, dz = tg.z - player.position.z, d = Math.hypot(dx, dz);
+  guide.position.set(player.position.x + dx / d * 1.7, 0.35 + Math.sin(t * 5) * 0.06, player.position.z + dz / d * 1.7);
+  guide.rotation.y = Math.atan2(dx, dz);
+}
+
+// Kualitas grafis otomatis: turunkan bayangan & resolusi bila FPS rendah
+const QL = { level: 2, t: 0, frames: 0 };
+const defaultQ = () => (isTouch ? 1 : 2);
+function applyQuality(l) {
+  QL.level = l;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, [1, 1.25, 1.75][l]));
+  renderer.setSize(innerWidth, innerHeight);
+  const sh = l > 0;
+  if (renderer.shadowMap.enabled !== sh) { renderer.shadowMap.enabled = sh; matCache.forEach((m) => { m.needsUpdate = true; }); }
+  sun.castShadow = sh;
+  const ms = l === 2 ? 2048 : 1024;
+  if (sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+}
+function monitorQuality(dt) {
+  if (SET.quality !== 'auto' || state === S.TITLE) return;
+  QL.t += dt; QL.frames++;
+  if (QL.t >= 2.5) {
+    const fps = QL.frames / QL.t; QL.t = 0; QL.frames = 0;
+    if (fps < 38 && QL.level > 0) applyQuality(QL.level - 1);
+  }
+}
+
+// Suara latar: angin lembut (derau cokelat) + kicau burung sesekali
+const ambient = { started: false, g: null };
+function startAmbient() {
+  if (!SET.sound || ambient.started) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const len = 2 * actx.sampleRate, buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+    const src = actx.createBufferSource(); src.buffer = buf; src.loop = true;
+    const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 480;
+    const g = actx.createGain(); g.gain.value = 0.05;
+    src.connect(f); f.connect(g); g.connect(actx.destination); src.start();
+    ambient.started = true; ambient.g = g;
+    birds();
+  } catch (e) { /* tanpa suara latar */ }
+}
+function birds() {
+  setTimeout(() => {
+    if (SET.sound && playing() && sunDeg > 3 && sunDeg < 175) { const b = rand(2300, 3200); [0, 90, 170].forEach((d, i) => setTimeout(() => beep(b + i * 180, 0.07, 'sine', 0.016), d)); }
+    birds();
+  }, rand(6000, 14000));
+}
+const setAmbient = (on) => { if (ambient.g) ambient.g.gain.value = on ? 0.05 : 0; };
+
+// Narasi (Web Speech API)
+const TTS_OK = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+function speakCard() {
+  if (!TTS_OK) return;
+  const d = card.cloneNode(true);
+  d.querySelectorAll('.ar, .no-tts, button, input, label').forEach((n) => n.remove());
+  const txt = d.textContent.replace(/\s+/g, ' ').replace(/saw\./g, 'shallallahu alaihi wasallam').replace(/a\.s\./g, 'alaihissalam')
+    .replace(/QS\./g, 'Surah').replace(/HR\./g, 'hadis riwayat').trim();
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(txt);
+  u.lang = 'id-ID'; u.rate = 0.95;
+  const v = speechSynthesis.getVoices().find((x) => /^id/i.test(x.lang));
+  if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+function stopSpeak() { if (TTS_OK) speechSynthesis.cancel(); }
+actions.speak = speakCard;
+
+// Pengaturan & buku catatan
+let panelReturn = null;
+function pauseForPanel() { if (panelReturn === null) panelReturn = state; state = S.MSG; }
+function showSettings() {
+  pauseForPanel();
+  const row = (k, lbl, on) => `<button class="btn opt ${on ? 'right' : ''}" data-act="setT" data-arg="${k}">${on ? '☑' : '☐'} ${lbl}</button>`;
+  const qn = { auto: 'Otomatis', low: 'Ringan', high: 'Tinggi' };
+  openPanel(`<h1>⚙️ Pengaturan</h1>
+    ${row('sound', 'Suara, suara latar & getar', SET.sound)}
+    ${TTS_OK ? row('tts', 'Bacakan materi otomatis (narasi)', SET.tts) : ''}
+    ${row('kids', 'Mode Anak (kuis 3 pilihan, misi Puasa lebih mudah)', SET.kids)}
+    ${row('joy', 'Joystick sentuh', showJoy)}
+    ${row('big', 'Huruf lebih besar', SET.fs > 1)}
+    <p>Kualitas grafis: ${['auto', 'low', 'high'].map((q) => `<button class="btn ${SET.quality === q ? '' : 'alt'} sm" data-act="setQ" data-arg="${q}">${qn[q]}</button>`).join(' ')}</p>
+    <div class="row"><button class="btn" data-act="panelDone">Selesai</button><button class="btn alt" data-act="switchMode">← Menu utama</button></div>`, false);
+}
+actions.settings = showSettings;
+actions.setT = (k) => {
+  if (k === 'joy') { showJoy = !showJoy; store.set('ri_touch', showJoy); }
+  else if (k === 'big') SET.fs = SET.fs > 1 ? 1 : 1.15;
+  else SET[k] = !SET[k];
+  if (k === 'sound') { if (SET.sound) startAmbient(); setAmbient(SET.sound); }
+  if (k === 'tts' && !SET.tts) stopSpeak();
+  saveSet(); showSettings();
+};
+actions.setQ = (q) => { SET.quality = q; saveSet(); applyQuality(q === 'low' ? 0 : q === 'high' ? 2 : defaultQ()); showSettings(); };
+actions.panelDone = () => {
+  const r = panelReturn; panelReturn = null;
+  closePanel();
+  if (r === S.TITLE || r === null) showTitle(); else if (r === S.FINISH) showFinish(); else state = r;
+};
+actions.notes = () => {
+  pauseForPanel();
+  const items = zones.filter((z) => done[z.index]);
+  openPanel(`<h1>📒 Buku Catatan</h1><p class="center">Materi dari misi yang sudah kamu selesaikan.</p>
+    ${items.length ? items.map((z) => `<details class="note"><summary><b>${MODE.unit} ke-${z.index + 1}: ${MODE.prefix}${z.title}</b></summary>${z.intro}<p class="dalil">${z.dalil}</p></details>`).join('')
+      : '<p class="center muted">Belum ada catatan. Selesaikan misi untuk membuka materinya di sini.</p>'}
+    <div class="row"><button class="btn" data-act="panelDone">Tutup</button></div>`, false);
+};
+actions.tpNext = (i) => {
+  const z = zones[+i];
+  const p = z.gatePos.clone().addScaledVector(z.outward, -3.5);
+  player.position.set(p.x, 0, p.z); vel.set(0, 0, 0);
+  cam.yaw = Math.atan2(z.outward.x, z.outward.z);
+  closePanel(); state = S.EXPLORE; msgNext = null;
+  burst(player.position, GOLD, 28); sfx.good();
+};
+$('#setBtn').addEventListener('click', () => { if (playing() || state === S.FINISH) showSettings(); });
+$('#notesBtn').addEventListener('click', () => { if (playing() || state === S.FINISH) actions.notes(); });
+
+// ------------------------------------------------------------------ target penunjuk untuk tiap zona
+const nearest = (list, from) => list.reduce((b, p) => (!b || flatDist(p, from) < flatDist(b, from) ? p : b), null);
+SyahadatZone.prototype.target = function () { const o = (this.orbs || []).find((x) => x.m && x.part === this.next); return o && o.m.position; };
+ShalatZone.prototype.target = function () { const o = (this.orbs || []).find((x) => x.m && x.w === this.next); return o && o.m.position; };
+ZakatZone.prototype.target = function () {
+  if (this.carried) return nearest(this.door.filter((_, k) => !this.served[k]), this.pp);
+  return nearest((this.sacks || []).map((s) => s.position), this.pp);
+};
+PuasaZone.prototype.target = function () { return nearest((this.goods || []).map((g) => g.m.position), this.pp); };
+HajiZone.prototype.target = function () { return this.phase === 1 || !this.mk ? null : this.mk.children[0].position; };
+AllahZone.prototype.target = function () { return nearest((this.signPos || []).filter((_, i) => !this.found[i]), this.pp); };
+MalaikatZone.prototype.target = function () { return this.carried ? null : nearest((this.orbs || []).filter((o) => o.m).map((o) => o.m.position), this.pp); };
+KitabZone.prototype.target = function () { const b = (this.books || [])[this.next]; return b && b.grp ? b.p : null; };
+RasulZone.prototype.target = function () { return this.phase === 0 ? this.stones[this.next] : nearest((this.sifat || []).filter(Boolean).map((m) => m.position), this.pp); };
+HariAkhirZone.prototype.target = function () {
+  if (this.next >= 5) return this.L(0, 17.6);
+  if (this.next === 4 && this.amal < HariAkhirZone.NEED) return nearest(this.amalOrbs.filter((o) => o.m).map((o) => o.m.position), this.pp);
+  return this.L(0, HariAkhirZone.STAGES[this.next][2]);
+};
+QadarZone.prototype.target = function () { return this.phase === 0 ? (this.bucket ? this.field : this.well) : this.phase === 1 ? this.mat : null; };
+
+// ================================================================== ZONA MANASIK HAJI & UMRAH
+class ManasikZone extends Zone {
+  holdMarker(p, r, secs, dt) {
+    if (flatDist(this.pp, p) < r) this.hold = (this.hold || 0) + dt; else this.hold = Math.max(0, (this.hold || 0) - dt * 2);
+    return this.hold >= secs;
+  }
+  setMk(p, r = 1.8) {
+    if (this.mkG) this.dyn.remove(this.mkG);
+    if (!p) { this.mkG = null; this.mkP = null; return; }
+    const g = new THREE.Group(); this.dyn.add(g);
+    this.marker(p, r, GOLD, g);
+    this.mkG = g; this.mkP = p;
+  }
+  onCleanup() { setIhram(false); }
+}
+
+class IhramZone extends ManasikZone {
+  static PARTS = ['Labbaik Allahumma labbaik', 'Labbaika la syarika laka labbaik', "Innal hamda wan ni'mata laka wal mulk", 'La syarika lak'];
+  get intro() {
+    return `<p><b>Ihram</b> adalah niat memulai ibadah haji atau umrah. Ihram dimulai dari <b>miqat</b>, yaitu batas tempat yang telah ditentukan.</p>
+      <p>Laki-laki memakai dua helai kain putih tanpa jahitan; perempuan memakai pakaian yang menutup aurat dengan wajah dan telapak tangan terbuka.
+      Selama ihram dilarang memakai wangi-wangian, memotong rambut dan kuku, berburu, serta bertengkar.</p>
+      <p>Setelah berihram, perbanyak membaca <b>talbiyah</b>.</p>`;
+  }
+  get dalil() { return '"(Musim) haji itu (pada) bulan-bulan yang telah dimaklumi. Barang siapa mengerjakan (ibadah) haji dalam (bulan-bulan) itu, maka janganlah dia berkata jorok (rafats), berbuat maksiat, dan bertengkar..." (QS. Al-Baqarah: 197)'; }
+  get mission() { return 'Masuki <b>Masjid Miqat</b> (lingkaran emas) untuk berganti pakaian ihram dan berniat. Lalu kumpulkan 4 potongan kalimat <b>talbiyah</b> sesuai urutan.'; }
+  get completion() {
+    return `<p>Kamu sudah berihram dan bertalbiyah:</p><p class="center"><b>Labbaik Allahumma labbaik, labbaika la syarika laka labbaik, innal hamda wan ni'mata laka wal mulk, la syarika lak.</b></p>
+      <p>Artinya: "Aku penuhi panggilan-Mu ya Allah, aku penuhi panggilan-Mu. Aku penuhi panggilan-Mu, tiada sekutu bagi-Mu, aku penuhi panggilan-Mu. Sesungguhnya segala puji, nikmat, dan kerajaan adalah milik-Mu. Tiada sekutu bagi-Mu." (HR. Bukhari dan Muslim)</p>`;
+  }
+  objective() {
+    if (this.phase === 0) return 'Masuki <b>Masjid Miqat</b> (lingkaran emas) untuk berihram dan berniat.';
+    const P = IhramZone.PARTS;
+    return 'Kumpulkan talbiyah sesuai urutan:<br>' + P.map((p, i) => i < this.next ? `<span style="color:var(--gold)">${p}</span>` : i === this.next ? `<b>[${p}]</b>` : `<span style="color:var(--muted)">${p}</span>`).join(' · ');
+  }
+  buildStatic() {
+    const a = this.ang, m = this.L(0, 9);
+    mk(G.box, MARBLE, m.x, 2, m.z, 9, 4, 8, { ry: a });
+    colBox(m.x, m.z, 9, 8, a);
+    mk(G.hemi, 0xd9d2c0, m.x, 4, m.z, 5.5, 5.5, 5.5);
+    const mn = this.L(5.8, 12.5);
+    const t = mk(G.cyl, MARBLE, mn.x, 5, mn.z, 1.2, 10, 1.2);
+    colCircle(mn.x, mn.z, 0.65);
+    label(t, 'Masjid Miqat', { y: 6, max: 60, cls: 'gold' });
+    this.door = this.L(0, 3.4);
+  }
+  onBegin() { this.phase = 0; this.next = 0; this.wrongCd = 0; this.orbs = []; this.setMk(this.door, 1.7); }
+  tick(dt) {
+    this.wrongCd -= dt;
+    if (this.phase === 0) {
+      if (flatDist(this.pp, this.door) < 1.9) {
+        this.phase = 1; setIhram(true); this.setMk(null);
+        const order = shuffle([0, 1, 2, 3]);
+        this.orbs = order.map((part, k) => ({ part, m: this.orb(this.polar(135 + k * 30 + rand(-6, 6), rand(6, 12)), 0xffffff, IhramZone.PARTS[part]) }));
+        toast('Kamu berganti pakaian ihram dan berniat: <b>"Labbaika Allahumma hajjan"</b> (aku penuhi panggilan-Mu ya Allah untuk berhaji).');
+      }
+      return;
+    }
+    for (const o of this.orbs) {
+      if (!o.m || flatDist(o.m.position, this.pp) > 1.7) continue;
+      if (o.part === this.next) { toast(`"${IhramZone.PARTS[this.next]}"`); this.dyn.remove(o.m); o.m = null; this.next++; if (this.next >= 4) { this.finish(); return; } }
+      else if (this.wrongCd <= 0) { this.wrongCd = 2; toast(`Belum urutannya. Carilah "${IhramZone.PARTS[this.next]}".`, C_WARN); }
+    }
+  }
+  target() { return this.phase === 0 ? this.door : (this.orbs.find((o) => o.m && o.part === this.next) || {}).m?.position; }
+}
+
+class WukufZone extends ManasikZone {
+  static DZ = ['Istighfar', 'Tahlil', 'Doa untuk orang tua', 'Doa untuk umat', 'Talbiyah'];
+  get intro() {
+    return `<p><b>Wukuf</b> adalah berdiam diri di <b>Padang Arafah</b> pada tanggal <b>9 Dzulhijjah</b>, sejak matahari tergelincir (waktu Dzuhur) hingga terbit fajar 10 Dzulhijjah. Wukuf adalah puncak dan rukun haji yang paling utama: tanpa wukuf, hajinya tidak sah.</p>
+      <p>Saat wukuf, jamaah memperbanyak dzikir, istighfar, dan doa. Di Arafah terdapat bukit <b>Jabal Rahmah</b>.</p>`;
+  }
+  get dalil() { return 'Nabi saw. bersabda: "Haji itu adalah (wukuf di) Arafah." (HR. Tirmidzi, Abu Dawud, dan lainnya)'; }
+  get mission() { return 'Kumpulkan 5 cahaya <b>dzikir dan doa</b> di Padang Arafah, lalu berdiamlah di <b>tenda wukuf</b> (lingkaran emas) hingga matahari terbenam.'; }
+  get completion() { return '<p>Matahari telah terbenam. Wukufmu selesai, alhamdulillah!</p><p>Setelah matahari terbenam, jamaah bergerak menuju <b>Muzdalifah</b> untuk mabit (bermalam).</p><p>Hari Arafah adalah hari yang sangat mulia; bagi yang tidak berhaji, disunnahkan berpuasa Arafah.</p>'; }
+  objective() {
+    if (this.phase === 0) return `Kumpulkan dzikir & doa: <b>${this.got}</b> / 5`;
+    return `<b>Wukuf</b>: berdiam di tenda (lingkaran emas) hingga Maghrib — ${Math.round(clamp((this.hold || 0) / 8, 0, 1) * 100)}%`;
+  }
+  buildStatic() {
+    const h = this.L(0, 11);
+    const hill = mk(G.cone, 0xa08a6a, h.x, 3, h.z, 9, 6, 9);
+    colCircle(h.x, h.z, 3.8);
+    mk(G.cyl, 0xffffff, h.x, 7, h.z, 0.4, 2.2, 0.4);
+    label(hill, 'Jabal Rahmah', { y: 4.6, max: 70, cls: 'gold' });
+    for (let k = 0; k < 7; k++) {
+      const p = this.polar(120 + k * 20, 14);
+      mk(G.cone, 0xf5f5f0, p.x, 1.2, p.z, 3, 2.4, 3);
+      colCircle(p.x, p.z, 1.3);
+    }
+    this.tent = this.L(-7, -4);
+    mk(G.cone, 0xf5f5f0, this.tent.x, 1.6, this.tent.z, 5, 3.2, 5, { cast: true });
+    const lb = new THREE.Object3D(); lb.position.copy(this.center); scene.add(lb);
+    label(lb, 'Padang Arafah', { y: 3, max: 60 });
+  }
+  onBegin() {
+    this.phase = 0; this.got = 0; this.hold = 0;
+    setIhram(true); setSun(97, 1.1);
+    this.orbs = WukufZone.DZ.map((n, k) => ({ n, m: this.orb(this.polar(k * 72 + 30, rand(6, 12)), 0xfff7c2, n, 0.9) }));
+  }
+  tick(dt) {
+    if (this.phase === 0) {
+      for (const o of this.orbs) {
+        if (!o.m || flatDist(o.m.position, this.pp) > 1.6) continue;
+        this.dyn.remove(o.m); o.m = null; this.got++;
+        toast(`${o.n} — semoga Allah mengabulkan doamu.`);
+      }
+      if (this.got >= 5) { this.phase = 1; this.setMk(this.tent, 2.6); toast('Sekarang berdiamlah di tenda wukuf hingga matahari terbenam.'); }
+      return;
+    }
+    const doneHold = this.holdMarker(this.tent, 2.8, 8, dt);
+    setSun(lerp(97, 178, clamp(this.hold / 8, 0, 1)), lerp(1.1, 0.45, clamp(this.hold / 8, 0, 1)));
+    if (doneHold) this.finish();
+  }
+  target() { return this.phase === 0 ? nearest(this.orbs.filter((o) => o.m).map((o) => o.m.position), this.pp) : this.tent; }
+}
+
+class MuzdalifahZone extends ManasikZone {
+  get intro() {
+    return `<p>Setelah wukuf, jamaah bergerak ke <b>Muzdalifah</b> dan <b>bermalam (mabit)</b> di sana pada malam 10 Dzulhijjah. Mabit di Muzdalifah termasuk <b>wajib haji</b>.</p>
+      <p>Di sini jamaah berdzikir di Masy'aril Haram, beristirahat, dan biasanya mengumpulkan <b>kerikil</b> untuk melontar jumrah.</p>`;
+  }
+  get dalil() { return '"...Maka apabila kamu bertolak dari Arafah, berdzikirlah kepada Allah di Masy\'aril Haram..." (QS. Al-Baqarah: 198)'; }
+  get mission() { return 'Malam telah tiba. Kumpulkan <b>7 kerikil</b> untuk melontar jumrah, lalu beristirahatlah di <b>tempat mabit</b> hingga fajar.'; }
+  get completion() { return '<p>Fajar 10 Dzulhijjah telah terbit. Kamu sudah mabit di Muzdalifah dan membawa kerikil.</p><p>Jumlah kerikil untuk seluruh lontaran: 7 untuk Jumrah Aqabah (10 Dzulhijjah), lalu 21 per hari pada hari-hari tasyrik (11–13 Dzulhijjah).</p>'; }
+  objective() {
+    if (this.phase === 0) return `Kumpulkan kerikil: <b>${this.got}</b> / 7`;
+    return `<b>Mabit</b>: beristirahat di tempat mabit hingga fajar — ${Math.round(clamp((this.hold || 0) / 4, 0, 1) * 100)}%`;
+  }
+  buildStatic() {
+    const c = this.center;
+    disc(c.x, 0.06, c.z, 15, 0x9c8f78);
+    for (let k = 0; k < 8; k++) {
+      const p = this.polar(k * 45, 16);
+      mk(G.cyl, 0x4d4033, p.x, 1.8, p.z, 0.2, 3.6, 0.2);
+      colCircle(p.x, p.z, 0.15);
+      mk(G.sph, 0xfff1b8, p.x, 3.8, p.z, 0.6, 0.6, 0.6, { glow: true, cast: false });
+    }
+    const m = this.L(0, 11);
+    mk(G.box, MARBLE, m.x, 1.5, m.z, 6, 3, 4, { ry: this.ang });
+    colBox(m.x, m.z, 6, 4, this.ang);
+    const d = mk(G.hemi, 0xd9d2c0, m.x, 3, m.z, 3.5, 3.5, 3.5);
+    label(d, "Masy'aril Haram", { y: 2.4, max: 55, cls: 'gold' });
+    this.camp = this.L(-6, -5);
+    for (let k = 0; k < 4; k++) mk(G.box, [0x3a6ea5, 0xa53a3a, 0x3aa56e, 0xa5873a][k], this.camp.x + (k % 2) * 1.6 - 0.8, 0.08, this.camp.z + Math.floor(k / 2) * 2.2 - 1.1, 1.2, 0.08, 2, { flat: true });
+  }
+  onBegin() {
+    this.phase = 0; this.got = 0; this.hold = 0;
+    setIhram(true); setSun(205, 0.12);
+    this.pebbles = Array.from({ length: 7 }, (_, k) => {
+      const p = this.polar(60 + k * 40 + rand(-8, 8), rand(5, 13));
+      resolve(p, 1.0);
+      const m = mk(G.sph, 0xd6d0c4, p.x, 0.18, p.z, 0.36, 0.3, 0.36, { glow: true, parent: this.dyn, cast: false });
+      return m;
+    });
+  }
+  tick(dt) {
+    if (this.phase === 0) {
+      this.pebbles.forEach((m, k) => {
+        if (!m || flatDist(m.position, this.pp) > 1.4) return;
+        this.dyn.remove(m); this.pebbles[k] = null; this.got++;
+        toast(`Kerikil ke-${this.got} terkumpul.`);
+      });
+      if (this.got >= 7) { this.phase = 1; this.setMk(this.camp, 2.6); toast('Kerikil lengkap. Beristirahatlah di tempat mabit hingga fajar.'); }
+      return;
+    }
+    const ok = this.holdMarker(this.camp, 2.8, 4, dt);
+    setSun(lerp(205, 362, clamp(this.hold / 4, 0, 1)) % 360, lerp(0.12, 0.5, clamp(this.hold / 4, 0, 1)));
+    if (ok) this.finish();
+  }
+  target() { return this.phase === 0 ? nearest(this.pebbles.filter(Boolean).map((m) => m.position), this.pp) : this.camp; }
+}
+
+class JumrahZone extends ManasikZone {
+  static N = ['Jumrah Ula', 'Jumrah Wustha', 'Jumrah Aqabah'];
+  get intro() {
+    return `<p><b>Melontar jumrah</b> dilakukan di <b>Mina</b>. Pada 10 Dzulhijjah jamaah melontar <b>Jumrah Aqabah</b> dengan 7 kerikil. Pada hari-hari tasyrik (11–13 Dzulhijjah) jamaah melontar ketiga jumrah secara berurutan: <b>Ula, Wustha, Aqabah</b>, masing-masing 7 kerikil sambil bertakbir.</p>
+      <p>Melontar jumrah termasuk <b>wajib haji</b>, meneladani Nabi Ibrahim a.s. dalam menolak godaan setan.</p>`;
+  }
+  get dalil() { return '"Dan berdzikirlah kepada Allah pada hari-hari yang telah ditentukan (hari-hari tasyrik)..." (QS. Al-Baqarah: 203)'; }
+  get mission() { return 'Ini latihan hari tasyrik. Dekati tiap jumrah secara berurutan (Ula → Wustha → Aqabah) dan tekan <b>Lempar</b> (atau E) 7 kali di setiap jumrah sambil bertakbir.'; }
+  get completion() { return '<p>Allahu Akbar! Kamu telah melontar ketiga jumrah, masing-masing 7 kerikil.</p><p>Setelah melontar Jumrah Aqabah pada 10 Dzulhijjah, jamaah melakukan <b>tahallul awal</b> (mencukur atau memotong rambut), lalu <b>tawaf ifadhah</b> dan <b>sa\'i</b>.</p>'; }
+  objective() {
+    const n = JumrahZone.N[this.cur];
+    const near = flatDist(this.pp, this.pos[this.cur]) <= 7;
+    return `Lontar <b>${n}</b>: ${this.count}/7 kerikil &nbsp; (${this.cur + 1}/3)<br>` +
+      (near ? '<button class="btn sm" data-zact="1" style="margin-top:6px">🪨 Lempar (E)</button>' : '<small>Mendekatlah ke jumrah (lingkaran emas).</small>');
+  }
+  buildStatic() {
+    this.pos = [this.L(-8, -2), this.L(0, 4), this.L(8, 10)];
+    this.pos.forEach((p, i) => {
+      disc(p.x, 0.07, p.z, 2.6, 0xbdb5a5);
+      const t = mk(G.box, 0x8a8275, p.x, 2.5, p.z, 1.3, 5, 1.3, { ry: this.ang });
+      colCircle(p.x, p.z, 1.1);
+      label(t, JumrahZone.N[i], { y: 3.3, max: 55, cls: 'gold' });
+    });
+    const lb = new THREE.Object3D(); lb.position.copy(this.L(0, -12)); scene.add(lb);
+    label(lb, 'Mina', { y: 3, max: 50 });
+  }
+  onBegin() { this.cur = 0; this.count = 0; this.cd = 0; this.proj = []; setIhram(true); setSun(60, 1); this.setMk(this.pos[0], 3.6); }
+  act() {
+    if (this.cd > 0 || this.cur >= 3) return;
+    const P = this.pos[this.cur];
+    if (flatDist(this.pp, P) > 7) { toast(`Mendekatlah ke ${JumrahZone.N[this.cur]} dulu.`, C_WARN); return; }
+    this.cd = 0.35;
+    const m = mk(G.sph, 0xd6d0c4, this.pp.x, 1.6, this.pp.z, 0.25, 0.25, 0.25, { parent: this.dyn, cast: false });
+    this.proj.push({ m, t: 0, a: this.pp.clone().setY(1.6), b: P.clone().setY(1.2) });
+    beep(400, 0.06, 'triangle', 0.04);
+  }
+  tick(dt) {
+    this.cd -= dt;
+    for (let i = this.proj.length - 1; i >= 0; i--) {
+      const q = this.proj[i];
+      q.t += dt / 0.5;
+      const k = Math.min(1, q.t);
+      q.m.position.lerpVectors(q.a, q.b, k);
+      q.m.position.y += Math.sin(k * Math.PI) * 2.2;
+      if (k >= 1) {
+        this.dyn.remove(q.m); this.proj.splice(i, 1);
+        this.count++;
+        burst(q.b.clone().setY(0), 0xd6d0c4, 8);
+        toast(`Allahu Akbar! (${this.count}/7)`);
+        if (this.count >= 7) {
+          this.cur++; this.count = 0;
+          if (this.cur >= 3) { this.finish(); return; }
+          this.setMk(this.pos[this.cur], 3.6);
+          toast(`${JumrahZone.N[this.cur - 1]} selesai. Lanjut ke <b>${JumrahZone.N[this.cur]}</b>.`);
+        }
+      }
+    }
+  }
+  target() { return this.pos[this.cur]; }
+}
+
+class TawafIfadhahZone extends ManasikZone {
+  get intro() {
+    return `<p><b>Tawaf ifadhah</b> adalah mengelilingi Ka'bah <b>7 putaran</b> setelah wukuf di Arafah. Tawaf ifadhah termasuk <b>rukun haji</b>: hajinya tidak sah tanpa tawaf ini.</p>
+      <p>Tawaf dimulai dari sudut <b>Hajar Aswad</b>, berjalan berlawanan arah jarum jam dengan Ka'bah di sebelah kiri. Sebelum pulang ke tanah air, jamaah melakukan <b>tawaf wada'</b> (tawaf perpisahan).</p>`;
+  }
+  get dalil() { return '"...dan hendaklah mereka melakukan tawaf sekeliling rumah yang tua itu (Baitullah)." (QS. Al-Hajj: 29)'; }
+  get mission() { return 'Pergilah ke garis awal sejajar sudut Hajar Aswad, lalu kelilingi Ka\'bah <b>7 putaran berlawanan arah jarum jam</b>.'; }
+  get completion() { return '<p>Alhamdulillah, tawaf ifadhah 7 putaran selesai!</p><p>Setelah tawaf, disunnahkan shalat dua rakaat di belakang Maqam Ibrahim bila memungkinkan, lalu melaksanakan <b>sa\'i</b>.</p>'; }
+  objective() {
+    if (this.phase === 0) return 'Pergilah ke <b>garis awal tawaf</b> (lingkaran emas, sejajar sudut Hajar Aswad).';
+    const laps = clamp(Math.floor(this.accum / 360), 0, 7);
+    const pct = clamp(Math.round((((Math.max(0, this.accum) % 360) + 360) % 360) / 3.6), 0, 100);
+    return `<b>Tawaf</b>: putaran <b>${laps}</b> / 7 (putaran berjalan ${pct}%)<br><small>Berlawanan arah jarum jam — Ka'bah di sebelah kirimu.</small>`;
+  }
+  buildStatic() {
+    const a = this.ang, c = this.center;
+    this.cornerDir = this.right.clone().sub(this.outward).normalize();
+    disc(c.x, 0.06, c.z, 13.5, 0xffffff);
+    const kb = mk(G.box, 0x0f0f12, c.x, 3.5, c.z, 6, 7, 6, { ry: a });
+    colBox(c.x, c.z, 6, 6, a);
+    mk(G.box, GOLD, c.x, 5.3, c.z, 6.06, 0.7, 6.06, { ry: a });
+    const d = this.L(1.1, -3.02);
+    mk(G.box, GOLD, d.x, 2.6, d.z, 1.3, 2.4, 0.08, { ry: a });
+    label(kb, "Ka'bah (Baitullah)", { y: 5, max: 70, cls: 'gold big' });
+    const ln = c.clone().addScaledVector(this.cornerDir, 8.9);
+    mk(G.box, 0x80522e, ln.x, 0.09, ln.z, 0.35, 0.03, 9.2, { ry: Math.atan2(this.cornerDir.x, this.cornerDir.z), flat: true });
+    this.start = c.clone().addScaledVector(this.cornerDir, 7.5);
+  }
+  onBegin() { this.phase = 0; this.accum = 0; this.lastLaps = 0; this.hintCd = 0; setIhram(true); this.setMk(this.start, 1.8); }
+  tick(dt) {
+    this.hintCd -= dt;
+    const d = flatDist(this.pp, this.center), ang = Math.atan2(this.pp.z - this.center.z, this.pp.x - this.center.x) / DEG;
+    if (this.phase === 0) {
+      if (flatDist(this.pp, this.start) < 2.2) { this.phase = 1; this.prevAng = ang; this.setMk(null); toast("Bismillahi Allahu Akbar! Mulailah tawaf — Ka'bah di sebelah kirimu."); }
+      return;
+    }
+    if (d > 3.8 && d < 14.5) {
+      this.accum -= deltaAngle(this.prevAng, ang);
+      if (this.accum < -40 && this.hintCd <= 0) { this.hintCd = 4; toast("Arah tawaf berlawanan jarum jam: putar balik, Ka'bah harus di sebelah kirimu.", C_WARN); }
+      this.accum = Math.max(this.accum, -90);
+    }
+    this.prevAng = ang;
+    const laps = Math.floor(this.accum / 360);
+    if (laps > this.lastLaps) { this.lastLaps = laps; if (laps < 7) toast(`Putaran ke-${laps} selesai. Allahu Akbar!`); }
+    if (laps >= 7) this.finish();
+  }
+  target() { return this.phase === 0 ? this.start : null; }
+}
+
+class SaiTahallulZone extends ManasikZone {
+  get intro() {
+    return `<p><b>Sa'i</b> adalah berjalan antara bukit <b>Shafa</b> dan <b>Marwah</b> sebanyak <b>7 kali</b>, dimulai dari Shafa dan berakhir di Marwah. Sa'i termasuk rukun haji dan umrah.</p>
+      <p>Setelah sa'i, jamaah melakukan <b>tahallul</b>: mencukur atau memotong sebagian rambut. Dengan tahallul, larangan-larangan ihram menjadi halal kembali.</p>
+      <p><b>Umrah</b> terdiri dari: ihram, tawaf, sa'i, dan tahallul (dilakukan secara tertib).</p>`;
+  }
+  get dalil() { return '"Sesungguhnya Shafa dan Marwah merupakan sebagian syiar (agama) Allah..." (QS. Al-Baqarah: 158)'; }
+  get mission() { return 'Mulai dari <b>Bukit Shafa</b>, berjalanlah ke Marwah dan sebaliknya hingga <b>7 kali</b> (berakhir di Marwah). Lalu pergilah ke <b>tempat tahallul</b> untuk memotong rambut.'; }
+  get completion() { return '<p>Alhamdulillah, sa\'i 7 kali dan tahallul telah selesai. Kamu sudah melepas pakaian ihram.</p><p>Semoga Allah menerima ibadah kita dan menjadikannya haji yang <b>mabrur</b>: "Tidak ada balasan bagi haji mabrur kecuali surga." (HR. Bukhari dan Muslim)</p>'; }
+  objective() {
+    if (this.phase === 0) return "<b>Sa'i</b>: pergilah ke <b>Bukit Shafa</b> untuk memulai.";
+    if (this.phase === 1) return `<b>Sa'i</b>: perjalanan ke-<b>${this.trips + 1}</b> / 7 menuju <b>${this.trips % 2 === 0 ? 'Marwah' : 'Shafa'}</b>`;
+    return '<b>Tahallul</b>: pergilah ke tempat tahallul untuk memotong rambut.';
+  }
+  buildStatic() {
+    const a = this.ang;
+    const ms = this.L(0, 2);
+    mk(G.box, MARBLE, ms.x, 0.05, ms.z, 30, 0.03, 6, { ry: a, flat: true });
+    for (const [x, n] of [[-16, 'Bukit Shafa'], [16, 'Bukit Marwah']]) {
+      const h = this.L(x, 2);
+      const hill = mk(G.sph, 0x8c8070, h.x, -1, h.z, 5, 5, 5);
+      colCircle(h.x, h.z, 2.3);
+      label(hill, n, { y: 4.4, max: 60 });
+    }
+    this.shafa = this.L(-12.5, 2); this.marwah = this.L(12.5, 2); this.barber = this.L(0, -9);
+    const st = mk(G.box, 0xc9a227, this.barber.x, 1, this.barber.z, 3, 2, 2, { ry: a });
+    colBox(this.barber.x, this.barber.z, 3, 2, a);
+    label(st, 'Tempat Tahallul', { y: 1.8, max: 45 });
+    this.barberSpot = this.L(0, -6.8);
+  }
+  onBegin() { this.phase = 0; this.trips = 0; setIhram(true); this.setMk(this.shafa, 2.2); }
+  tick() {
+    const pp = this.pp;
+    if (this.phase === 0) {
+      if (flatDist(pp, this.shafa) < 3) { this.phase = 1; this.setMk(this.marwah, 2.2); toast('Kamu di Bukit Shafa. Berjalanlah menuju Marwah (1 dari 7).'); }
+    } else if (this.phase === 1) {
+      const tg = this.trips % 2 === 0 ? this.marwah : this.shafa;
+      if (flatDist(pp, tg) < 3) {
+        this.trips++;
+        if (this.trips >= 7) { this.phase = 2; this.setMk(this.barberSpot, 1.6); toast("Sa'i 7 kali selesai di Marwah! Sekarang pergilah ke tempat tahallul."); }
+        else { const toM = this.trips % 2 === 0; this.setMk(toM ? this.marwah : this.shafa, 2.2); toast(`Perjalanan ke-${this.trips} selesai. Lanjut ke ${toM ? 'Marwah' : 'Shafa'}.`); }
+      }
+    } else if (flatDist(pp, this.barberSpot) < 1.8) {
+      setIhram(false);
+      toast('Tahallul: rambut dipotong, ihram selesai. Alhamdulillah!');
+      this.finish();
+    }
+  }
+  target() { return this.mkP; }
+}
+
+const QUIZ_MANASIK = [
+  [
+    Q('Miqat adalah...', 1, 'Miqat adalah batas tempat (dan waktu) untuk memulai ihram haji atau umrah.', 'Nama masjid di Madinah', 'Batas tempat untuk memulai ihram', 'Hari terakhir haji', 'Nama kain ihram'),
+    Q('Talbiyah dimulai dengan lafaz...', 0, 'Talbiyah: "Labbaik Allahumma labbaik..." (HR. Bukhari dan Muslim).', 'Labbaik Allahumma labbaik', 'Subhanallah walhamdulillah', 'Allahumma shalli ala Muhammad', "Rabbana atina fid-dunya hasanah"),
+    Q('Pakaian ihram bagi laki-laki adalah...', 2, 'Laki-laki memakai dua helai kain putih tanpa jahitan.', 'Baju koko dan peci', 'Jubah berwarna', 'Dua helai kain putih tanpa jahitan', 'Pakaian sehari-hari'),
+    Q('Yang BOLEH dilakukan saat berihram adalah...', 3, 'Saat ihram dilarang memakai wangi-wangian, memotong kuku/rambut, dan berburu. Membaca talbiyah justru dianjurkan.', 'Memakai wangi-wangian', 'Memotong kuku', 'Berburu binatang', 'Membaca talbiyah'),
+  ],
+  [
+    Q('Wukuf di Arafah dilaksanakan pada tanggal...', 1, 'Wukuf dilaksanakan pada 9 Dzulhijjah.', '1 Syawal', '9 Dzulhijjah', '10 Muharram', '27 Rajab'),
+    Q('Wukuf termasuk...', 0, 'Wukuf adalah rukun haji; tanpa wukuf hajinya tidak sah.', 'Rukun haji', 'Sunnah haji', 'Kegiatan wisata', 'Wajib umrah'),
+    Q('Bukit terkenal di Padang Arafah adalah...', 2, 'Jabal Rahmah berada di Padang Arafah.', 'Bukit Shafa', 'Jabal Nur', 'Jabal Rahmah', 'Bukit Uhud'),
+    Q('Selama wukuf, jamaah sebaiknya...', 3, 'Waktu wukuf dimanfaatkan untuk dzikir, istighfar, dan doa.', 'Berbelanja', 'Tidur sepanjang hari', 'Berfoto saja', 'Memperbanyak dzikir dan doa'),
+  ],
+  [
+    Q('Setelah wukuf di Arafah, jamaah bergerak ke...', 0, 'Jamaah bertolak ke Muzdalifah setelah matahari terbenam.', 'Muzdalifah', 'Madinah', 'Jeddah', 'Thaif'),
+    Q('Mabit di Muzdalifah dilakukan pada malam tanggal...', 1, 'Mabit di Muzdalifah pada malam 10 Dzulhijjah.', '1 Dzulhijjah', '10 Dzulhijjah', '1 Muharram', '17 Ramadhan'),
+    Q('Di Muzdalifah, jamaah biasanya mengumpulkan...', 2, 'Kerikil untuk melontar jumrah biasa dikumpulkan di Muzdalifah.', 'Air zamzam', 'Kurma', 'Kerikil untuk melontar jumrah', 'Kain ihram'),
+    Q("Tempat berdzikir di Muzdalifah yang disebut dalam QS. Al-Baqarah: 198 adalah...", 3, "Allah memerintahkan berdzikir di Masy'aril Haram.", 'Masjid Quba', 'Gua Hira', 'Jabal Rahmah', "Masy'aril Haram"),
+  ],
+  [
+    Q('Tiga jumrah yang dilontar pada hari tasyrik adalah...', 0, 'Urutannya: Jumrah Ula, Wustha, lalu Aqabah.', 'Ula, Wustha, Aqabah', 'Shafa, Marwah, Arafah', 'Mina, Muzdalifah, Arafah', 'Quba, Nabawi, Haram'),
+    Q('Setiap jumrah dilontar dengan berapa kerikil?', 1, 'Masing-masing jumrah dilontar 7 kerikil sambil bertakbir.', '3', '7', '10', '33'),
+    Q('Pada 10 Dzulhijjah, jumrah yang dilontar adalah...', 2, 'Pada hari Nahar (10 Dzulhijjah) hanya Jumrah Aqabah yang dilontar.', 'Jumrah Ula', 'Jumrah Wustha', 'Jumrah Aqabah', 'Ketiganya'),
+    Q('Hari-hari tasyrik adalah tanggal...', 3, 'Hari tasyrik: 11, 12, dan 13 Dzulhijjah.', '1–3 Syawal', '7–9 Dzulhijjah', '15–17 Ramadhan', '11–13 Dzulhijjah'),
+  ],
+  [
+    Q('Tawaf ifadhah termasuk...', 0, 'Tawaf ifadhah adalah rukun haji.', 'Rukun haji', 'Sunnah haji', 'Kegiatan pilihan', 'Wajib umrah'),
+    Q('Tawaf dimulai dari sudut...', 1, 'Tawaf dimulai dan diakhiri sejajar sudut Hajar Aswad.', 'Rukun Yamani', 'Hajar Aswad', 'Pintu Ka\'bah', 'Hijir Ismail'),
+    Q('Berapa putaran tawaf?', 2, 'Tawaf dilakukan 7 putaran.', '3', '5', '7', '9'),
+    Q('Tawaf yang dilakukan sebelum meninggalkan Makkah disebut...', 3, "Tawaf wada' adalah tawaf perpisahan.", 'Tawaf qudum', 'Tawaf ifadhah', 'Tawaf sunnah', "Tawaf wada'"),
+  ],
+  [
+    Q("Sa'i dimulai dari... dan berakhir di...", 0, "Sa'i dimulai di Shafa dan berakhir di Marwah (7 kali).", 'Shafa, Marwah', 'Marwah, Shafa', "Ka'bah, Shafa", 'Arafah, Mina'),
+    Q('Tahallul dilakukan dengan...', 1, 'Tahallul: mencukur atau memotong sebagian rambut.', 'Mandi besar', 'Mencukur atau memotong rambut', 'Memakai wangi-wangian', 'Membaca talbiyah'),
+    Q('Yang TIDAK termasuk rukun umrah adalah...', 2, 'Rukun umrah: ihram, tawaf, sa\'i, tahallul, dan tertib. Wukuf di Arafah hanya ada dalam haji.', 'Ihram', 'Tawaf', 'Wukuf di Arafah', "Sa'i"),
+    Q('Balasan bagi haji mabrur adalah...', 3, '"Tidak ada balasan bagi haji mabrur kecuali surga." (HR. Bukhari dan Muslim)', 'Harta yang banyak', 'Gelar haji', 'Oleh-oleh', 'Surga'),
+  ],
+];
+
 // ================================================================== MODE GAME
 const MODES = {
   islam: {
-    key: 'ri', slug: 'rukun-islam', title: 'Petualangan Rukun Islam', short: 'Rukun Islam', prefix: '', other: 'iman',
+    key: 'ri', slug: 'rukun-islam', unit: 'Rukun', title: 'Petualangan Rukun Islam', short: 'Rukun Islam', prefix: '', other: 'iman',
     sub: 'Game 3D edukasi · 5 gerbang · 5 misi · 5 kuis', countWord: 'lima', allPillars: 'kelima tiangnya',
     pav: 'PAVILIUN RUKUN ISLAM', pavName: 'Paviliun Rukun Islam', dome: 0x339e73,
     titles: ['Syahadat', 'Shalat', 'Zakat', 'Puasa', 'Haji'],
@@ -1778,7 +2409,7 @@ const MODES = {
     blurb: 'Syahadat, Shalat, Zakat, Puasa, Haji',
   },
   iman: {
-    key: 'rm', slug: 'rukun-iman', title: 'Petualangan Rukun Iman', short: 'Rukun Iman', prefix: 'Iman kepada ', other: 'islam',
+    key: 'rm', slug: 'rukun-iman', unit: 'Rukun', title: 'Petualangan Rukun Iman', short: 'Rukun Iman', prefix: 'Iman kepada ', other: 'islam',
     sub: 'Game 3D edukasi · 6 gerbang · 6 misi · 6 kuis', countWord: 'enam', allPillars: 'keenam tiangnya',
     pav: 'PAVILIUN RUKUN IMAN', pavName: 'Paviliun Rukun Iman', dome: 0x3567b8,
     titles: ['Allah', 'Malaikat', 'Kitab-kitab', 'Rasul-rasul', 'Hari Akhir', 'Qada & Qadar'],
@@ -1789,6 +2420,19 @@ const MODES = {
     finishLine: 'misi keenam Rukun Iman', list: 'Allah · Malaikat · Kitab · Rasul · Hari Akhir · Qada & Qadar',
     doa: 'Semoga Allah meneguhkan iman kita dan memudahkan kita mengamalkannya.',
     blurb: 'Allah, Malaikat, Kitab, Rasul, Hari Akhir, Qada & Qadar',
+  },
+  manasik: {
+    key: 'mh', slug: 'manasik-haji', unit: 'Tahap', title: 'Manasik Haji & Umrah', short: 'Manasik Haji', prefix: '', other: 'islam',
+    sub: 'Latihan manasik 3D · 6 tahap · 6 kuis', countWord: 'enam', allPillars: 'keenam tiangnya',
+    pav: 'PAVILIUN MANASIK', pavName: 'Paviliun Manasik', dome: 0xc9a227,
+    titles: ['Ihram & Miqat', 'Wukuf di Arafah', 'Mabit di Muzdalifah', 'Melontar Jumrah', 'Tawaf Ifadhah', "Sa'i & Tahallul"],
+    colors: [0xf4f4f4, 0xd9b26a, 0x5b6fb5, 0xa0522d, 0x8c8c8c, 0x3fb8c9],
+    makers: () => [IhramZone, WukufZone, MuzdalifahZone, JumrahZone, TawafIfadhahZone, SaiTahallulZone],
+    quiz: QUIZ_MANASIK,
+    hadith: '"Dan sempurnakanlah ibadah haji dan umrah karena Allah." (QS. Al-Baqarah: 196)<br><small>Latihan ini mengikuti urutan umum ibadah haji. Umrah terdiri dari ihram, tawaf, sa\'i, dan tahallul.</small>',
+    finishLine: 'latihan manasik haji', list: "Ihram · Wukuf · Muzdalifah · Jumrah · Tawaf · Sa'i & Tahallul",
+    doa: 'Semoga Allah memanggil kita ke Baitullah dan menjadikan haji kita mabrur.',
+    blurb: "Ihram, wukuf, mabit, jumrah, tawaf, sa'i, tahallul",
   },
 };
 
@@ -1818,7 +2462,7 @@ actions.choose = (k) => {
   closePanel();
   boot(k);
 };
-actions.switchMode = () => { location.href = location.pathname + location.search; };
+actions.switchMode = () => { location.href = './'; };
 
 function boot(k) {
   MODE = MODES[k];
@@ -1829,17 +2473,23 @@ function boot(k) {
   document.title = MODE.title;
   $('#progName').textContent = MODE.short;
   buildWorld();
+  occluders = [];
+  scene.traverse((o) => { if (o.isMesh && o.castShadow && o.scale.y >= 1.5 && !attachedTo(o, player)) occluders.push(o); });
   refreshVisuals();
   showTitle();
 }
+function attachedTo(o, root) { while (o) { if (o === root) return true; o = o.parent; } return false; }
 
 buildPlayer();
+buildGuide();
+applyFs();
+applyQuality(SET.quality === 'low' ? 0 : SET.quality === 'high' ? 2 : defaultQ());
 resetSun();
 $('#loading').remove();
 requestAnimationFrame(frame);
 const startKey = location.hash.replace('#', '');
 window.__RI = { VERSION, get state() { return state; }, zones, player, done, cam, tryEnter, actions, get activeZone() { return activeZone; }, get mode() { return MODE && MODE.key; } };
-if (MODES[startKey]) boot(startKey); else showChooser();
+if (MODES[startKey]) boot(startKey); else location.replace('./');
 // Ganti mode lewat tautan (#islam / #iman) saat halaman sudah terbuka → muat ulang dengan mode baru
 addEventListener('hashchange', () => { const k = location.hash.replace('#', ''); if (!MODE || k !== Object.keys(MODES).find((m) => MODES[m] === MODE)) location.reload(); });
 

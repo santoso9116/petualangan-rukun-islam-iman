@@ -1,3 +1,5 @@
 unity/
 *.md
 .git/
+live/
+tools/
