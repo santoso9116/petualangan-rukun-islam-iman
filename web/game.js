@@ -2,7 +2,7 @@
 // Port dari proyek Unity (Assets/RukunIslam). Semua dunia dibangun dari kode.
 import * as THREE from 'three';
 
-const VERSION = '1.3.0-web';
+const VERSION = '1.4.0-web';
 const V3 = THREE.Vector3;
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -276,6 +276,7 @@ const AV_STYLE = {
   girl: { shirt: 0xa8577f, pants: 0x4a4a55, head: 0x3d6ea8, sleeve: 0xa8577f },
 };
 let avatarKind = store.get('rk_avatar', 'boy') === 'girl' ? 'girl' : 'boy';
+let avatarStyle = store.get('rk_avatar_style', 'block') === 'smooth' ? 'smooth' : 'block';
 const player = new THREE.Group();
 const body = new THREE.Group();
 const AV = {};
@@ -311,8 +312,105 @@ function part(geo, color, x, y, z, parent, o = {}) {
   parent.add(m);
   return m;
 }
+// ---- Gaya "kotak" (blocky): kepala, badan, tangan & kaki berbentuk balok membulat, tetap bersendi ----
+const BGEO = new Map();
+function bx(w, h, d) {
+  const k = 'b' + w + ',' + h + ',' + d;
+  let g = BGEO.get(k);
+  if (!g) { g = new THREE.BoxGeometry(w, h, d); BGEO.set(k, g); }
+  return g;
+}
+function rbx(w, h, d, r) {
+  const k = 'r' + w + ',' + h + ',' + d + ',' + r;
+  let g = BGEO.get(k);
+  if (g) return g;
+  const iw = w - 2 * r, ih = h - 2 * r, c = Math.min(iw, ih) * 0.18;
+  const sh = new THREE.Shape();
+  sh.moveTo(-iw / 2 + c, -ih / 2); sh.lineTo(iw / 2 - c, -ih / 2); sh.quadraticCurveTo(iw / 2, -ih / 2, iw / 2, -ih / 2 + c);
+  sh.lineTo(iw / 2, ih / 2 - c); sh.quadraticCurveTo(iw / 2, ih / 2, iw / 2 - c, ih / 2);
+  sh.lineTo(-iw / 2 + c, ih / 2); sh.quadraticCurveTo(-iw / 2, ih / 2, -iw / 2, ih / 2 - c);
+  sh.lineTo(-iw / 2, -ih / 2 + c); sh.quadraticCurveTo(-iw / 2, -ih / 2, -iw / 2 + c, -ih / 2);
+  g = new THREE.ExtrudeGeometry(sh, { depth: d - 2 * r, bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: 3, curveSegments: 4 });
+  g.translate(0, 0, -(d - 2 * r) / 2);
+  g.computeVertexNormals();
+  BGEO.set(k, g);
+  return g;
+}
+function pyr(rt, rb, h) { // limas terpancung 4 sisi: gamis / izar kotak
+  const k = 'p' + rt + ',' + rb + ',' + h;
+  let g = BGEO.get(k);
+  if (!g) { g = new THREE.CylinderGeometry(rt, rb, h, 4, 1, true); g.rotateY(Math.PI / 4); BGEO.set(k, g); }
+  return g;
+}
+function buildBlocky(girl, st) {
+  const izar = ihramOn && !girl;
+  const shirt = ihramOn ? IHRAM : st.shirt, pants = izar ? IHRAM : st.pants;
+  const shoe = ihramOn ? 0x8a6a4a : 0x2b2b30;
+  const hips = new THREE.Group(); hips.position.y = 0.88; body.add(hips); AV.hips = hips;
+  AV.legs = [-1, 1].map((sd) => {
+    const hip = new THREE.Group(); hip.position.set(0.15 * sd, -0.02, 0); hips.add(hip);
+    part(rbx(0.27, 0.4, 0.27, 0.035), pants, 0, -0.19, 0, hip);
+    const knee = new THREE.Group(); knee.position.y = -0.38; hip.add(knee);
+    part(rbx(0.25, 0.32, 0.25, 0.035), izar ? SKIN : pants, 0, -0.15, 0, knee);
+    const ankle = new THREE.Group(); ankle.position.y = -0.3; knee.add(ankle);
+    part(rbx(0.28, 0.16, 0.36, 0.04), shoe, 0, -0.1, 0.045, ankle);
+    return { hip, knee, ankle };
+  });
+  part(rbx(0.6, 0.2, 0.31, 0.04), shirt, 0, 0.06, 0, hips); // pinggang
+  const chest = new THREE.Group(); chest.position.y = 0.14; hips.add(chest); AV.chest = chest;
+  part(rbx(0.64, 0.52, 0.33, 0.06), shirt, 0, 0.25, 0, chest);
+  if (izar) part(rbx(0.2, 0.2, 0.335, 0.04), SKIN, -0.22, 0.4, 0, chest); // bahu kanan terbuka (idhtiba')
+  if (!girl && !ihramOn) {
+    part(bx(0.34, 0.06, 0.345), 0x146e65, 0, 0.5, 0, chest); // kerah koko
+    for (let k = 0; k < 3; k++) part(bx(0.045, 0.045, 0.02), GOLD, 0, 0.4 - k * 0.11, 0.17, chest, { cast: false });
+  }
+  if (girl && !ihramOn) part(bx(0.5, 0.03, 0.335), GOLD, 0, 0.02, 0, chest, { cast: false });
+  AV.skirt = null;
+  if (girl) {
+    AV.skirt = part(pyr(0.41, 0.6, 0.8), shirt, 0, -0.36, 0, hips, { double: true, s: [1, 1, 0.55] });
+    if (!ihramOn) part(pyr(0.6, 0.62, 0.05), GOLD, 0, -0.73, 0, hips, { double: true, s: [1, 1, 0.56] }).castShadow = false;
+  } else if (izar) {
+    AV.skirt = part(pyr(0.41, 0.52, 0.58), IHRAM, 0, -0.23, 0, hips, { double: true, s: [1, 1, 0.56] });
+  }
+  part(bx(0.2, 0.08, 0.2), SKIN, 0, 0.54, 0, chest); // leher
+  AV.arms = [-1, 1].map((sd) => {
+    const sh = new THREE.Group(); sh.position.set(0.445 * sd, 0.44, 0); chest.add(sh);
+    part(rbx(0.24, 0.3, 0.24, 0.035), izar && sd < 0 ? SKIN : shirt, 0, -0.11, 0, sh);
+    const el = new THREE.Group(); el.position.y = -0.26; sh.add(el);
+    part(rbx(0.225, 0.24, 0.225, 0.035), izar ? SKIN : shirt, 0, -0.1, 0, el);
+    part(rbx(0.22, 0.13, 0.22, 0.04), SKIN, 0, -0.27, 0, el);
+    return { sh, el, sd };
+  });
+  // kepala balok & wajah
+  const head = new THREE.Group(); head.position.y = 0.82; chest.add(head); AV.head = head;
+  part(rbx(0.5, 0.48, 0.46, 0.07), SKIN, 0, 0, 0, head);
+  const eyes = new THREE.Group(); head.add(eyes); AV.eyes = eyes;
+  const F = 0.232;
+  for (const sd of [-1, 1]) {
+    part(AGEO.eye, 0x1b1410, 0.1 * sd, 0.03, F, eyes, { s: [0.95, 1.35, 0.3], cast: false });
+    part(AGEO.pupil, 0xffffff, 0.1 * sd + 0.016, 0.06, F + 0.012, eyes, { s: [0.6, 0.6, 0.4], cast: false });
+    part(bx(0.1, 0.022, 0.02), 0x2a1d14, 0.1 * sd, 0.125, F, head, { rz: -0.1 * sd, cast: false });
+    part(AGEO.cheek, 0xf2a09a, 0.165 * sd, -0.05, F - 0.006, head, { s: [1.1, 0.7, 0.25], cast: false });
+  }
+  AV.mouth = part(AGEO.mouth, 0x7a2e22, 0, -0.085, F, head, { rz: Math.PI, s: [1.25, 1.1, 1], cast: false });
+  if (girl) {
+    const hc = ihramOn ? IHRAM : st.head, t = 0.05;
+    part(rbx(0.6, t + 0.02, 0.56, 0.02), hc, 0, 0.27, -0.01, head);
+    part(bx(0.6, 0.58, t), hc, 0, -0.02, -0.255, head);
+    for (const sd of [-1, 1]) part(bx(t, 0.58, 0.52), hc, 0.275 * sd, -0.02, 0.0, head);
+    part(bx(0.6, 0.075, 0.04), hc, 0, 0.215, 0.24, head);
+    part(pyr(0.39, 0.52, 0.36), hc, 0, -0.39, 0, head, { double: true, s: [1, 1, 0.78] });
+  } else {
+    part(bx(0.52, 0.06, 0.48), 0x2a1d14, 0, 0.25, 0, head); // rambut
+    part(bx(0.52, 0.3, 0.05), 0x2a1d14, 0, 0.1, -0.235, head);
+    for (const sd of [-1, 1]) part(bx(0.04, 0.16, 0.2), 0x2a1d14, 0.252 * sd, 0.15, -0.12, head, { cast: false });
+    if (!ihramOn) part(rbx(0.53, 0.14, 0.49, 0.02), st.head, 0, 0.31, 0, head); // peci
+  }
+}
 function buildAvatar() {
   while (body.children.length) body.remove(body.children[0]);
+  if (avatarStyle === 'block') { AV.girl = avatarKind === 'girl'; AV.block = true; buildBlocky(AV.girl, AV_STYLE[avatarKind]); return; }
+  AV.block = false;
   const st = AV_STYLE[avatarKind], girl = avatarKind === 'girl';
   const izar = ihramOn && !girl; // ihram laki-laki: dua kain putih (izar & rida'), bahu kanan terbuka
   const shirt = ihramOn ? IHRAM : st.shirt, pants = izar ? SKIN : st.pants, sleeve = ihramOn ? IHRAM : st.sleeve;
@@ -366,6 +464,11 @@ function buildAvatar() {
     if (!ihramOn) part(AGEO.peci, st.head, 0, 0.17, -0.01, head); // laki-laki tidak menutup kepala saat ihram
   }
 }
+function avatarPicker() {
+  const b = (on, act, arg, label) => `<button class="btn ${on ? '' : 'alt'} sm" data-act="${act}" data-arg="${arg}">${label}</button>`;
+  return `Karakter: ${b(avatarKind === 'boy', 'avatar', 'boy', '👦 Putra')} ${b(avatarKind === 'girl', 'avatar', 'girl', '👧 Putri')}
+    &nbsp; Gaya: ${b(avatarStyle === 'block', 'avatarStyle', 'block', '🧱 Kotak')} ${b(avatarStyle === 'smooth', 'avatarStyle', 'smooth', '🙂 Halus')}`;
+}
 function buildPlayer() {
   player.add(body);
   buildAvatar();
@@ -384,7 +487,7 @@ function animateAvatar(dt, speed, t) {
   const stride = 1.6 + 0.6 * run;
   anim.phase += (speed * dt / stride) * Math.PI;
   const p = anim.phase;
-  const gk = AV.girl ? 0.7 : 1; // langkah lebih kecil saat memakai gamis
+  const gk = AV.girl ? (AV.block ? 0.55 : 0.7) : 1; // langkah lebih kecil saat memakai gamis
   const A = (0.5 + 0.3 * run) * amp * gk, B = (0.62 + 0.6 * run) * amp * gk;
   AV.legs.forEach((L, i) => {
     const ph = i ? p + Math.PI : p, si = Math.sin(ph), co = Math.cos(ph);
@@ -534,8 +637,7 @@ function showTitle() {
     <p class="center dalil">${MODE.hadith}</p>
     <p class="center">Jelajahi ${MODE.countWord} gerbang secara berurutan. Di setiap gerbang ada misi seru dan kuis singkat. Setiap rukun yang selesai akan menyalakan satu tiang di ${MODE.pavName}.</p>
     <p class="center"><label>Nama kamu:&nbsp; <input type="text" id="nameInput" maxlength="24" placeholder="mis. Aisyah" value="${esc(playerName)}"></label></p>
-    <p class="center">Karakter: <button class="btn ${avatarKind === 'boy' ? '' : 'alt'} sm" data-act="avatar" data-arg="boy">👦 Putra</button>
-      <button class="btn ${avatarKind === 'girl' ? '' : 'alt'} sm" data-act="avatar" data-arg="girl">👧 Putri</button></p>
+    <p class="center">${avatarPicker()}</p>
     <p class="center"><label class="tg"><input type="checkbox" id="joyToggle" ${showJoy ? 'checked' : ''}> Tampilkan joystick sentuh (HP / tablet)</label></p>
     <div class="row">
       <button class="btn" data-act="start">${any ? 'Lanjutkan Petualangan' : 'Mulai Petualangan'}</button>
@@ -559,6 +661,11 @@ actions.start = beginPlay;
 actions.avatar = (k) => {
   const ni = $('#nameInput'); if (ni) playerName = ni.value;
   avatarKind = k === 'girl' ? 'girl' : 'boy'; store.set('rk_avatar', avatarKind); buildAvatar();
+  if (state === S.TITLE) showTitle(); else showSettings();
+};
+actions.avatarStyle = (k) => {
+  const ni = $('#nameInput'); if (ni) playerName = ni.value;
+  avatarStyle = k === 'smooth' ? 'smooth' : 'block'; store.set('rk_avatar_style', avatarStyle); buildAvatar();
   if (state === S.TITLE) showTitle(); else showSettings();
 };
 actions.reset = () => { resetProgress(); beginPlay(); };
@@ -2107,7 +2214,7 @@ function showSettings() {
     ${row('kids', 'Mode Anak (kuis 3 pilihan, misi Puasa lebih mudah)', SET.kids)}
     ${row('joy', 'Joystick sentuh', showJoy)}
     ${row('big', 'Huruf lebih besar', SET.fs > 1)}
-    <p>Karakter: <button class="btn ${avatarKind === 'boy' ? '' : 'alt'} sm" data-act="avatar" data-arg="boy">👦 Putra</button> <button class="btn ${avatarKind === 'girl' ? '' : 'alt'} sm" data-act="avatar" data-arg="girl">👧 Putri</button></p>
+    <p>${avatarPicker()}</p>
     <p>Kualitas grafis: ${['auto', 'low', 'high'].map((q) => `<button class="btn ${SET.quality === q ? '' : 'alt'} sm" data-act="setQ" data-arg="${q}">${qn[q]}</button>`).join(' ')}</p>
     <div class="row"><button class="btn" data-act="panelDone">Selesai</button><button class="btn alt" data-act="switchMode">← Menu utama</button></div>`, false);
 }
