@@ -2,7 +2,7 @@
 // Port dari proyek Unity (Assets/RukunIslam). Semua dunia dibangun dari kode.
 import * as THREE from 'three';
 
-const VERSION = '1.4.0-web';
+const VERSION = '1.5.0-web';
 const V3 = THREE.Vector3;
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -17,7 +17,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* abaikan */ } },
 };
-const SET = Object.assign({ sound: true, tts: false, fs: 1, kids: false, quality: 'auto' }, store.get('rk_settings', {}));
+const SET = Object.assign({ sound: true, tts: false, fs: 1, kids: false, quality: 'auto', mp: true }, store.get('rk_settings', {}));
 const saveSet = () => { store.set('rk_settings', SET); applyFs(); };
 function applyFs() { document.documentElement.style.setProperty('--fs', String(SET.fs || 1)); }
 const vibrate = (p) => { try { if (SET.sound && navigator.vibrate) navigator.vibrate(p); } catch (e) { /* */ } };
@@ -140,6 +140,7 @@ function updateLabels() {
   for (let i = labels.length - 1; i >= 0; i--) {
     const L = labels[i];
     if (L.obj && !attached(L.obj)) { L.el.remove(); labels.splice(i, 1); continue; }
+    if (L.obj && !L.obj.visible) { L.el.style.display = 'none'; continue; }
     if (L.obj) L.obj.getWorldPosition(_v); else _v.copy(L.pos);
     _v.y += L.y;
     const dist = _v.distanceTo(camera.position);
@@ -342,12 +343,12 @@ function pyr(rt, rb, h) { // limas terpancung 4 sisi: gamis / izar kotak
   if (!g) { g = new THREE.CylinderGeometry(rt, rb, h, 4, 1, true); g.rotateY(Math.PI / 4); BGEO.set(k, g); }
   return g;
 }
-function buildBlocky(girl, st) {
-  const izar = ihramOn && !girl;
-  const shirt = ihramOn ? IHRAM : st.shirt, pants = izar ? IHRAM : st.pants;
-  const shoe = ihramOn ? 0x8a6a4a : 0x2b2b30;
-  const hips = new THREE.Group(); hips.position.y = 0.88; body.add(hips); AV.hips = hips;
-  AV.legs = [-1, 1].map((sd) => {
+function buildBlocky(B, A, girl, st, ih) {
+  const izar = ih && !girl;
+  const shirt = ih ? IHRAM : st.shirt, pants = izar ? IHRAM : st.pants;
+  const shoe = ih ? 0x8a6a4a : 0x2b2b30;
+  const hips = new THREE.Group(); hips.position.y = 0.88; B.add(hips); A.hips = hips;
+  A.legs = [-1, 1].map((sd) => {
     const hip = new THREE.Group(); hip.position.set(0.15 * sd, -0.02, 0); hips.add(hip);
     part(rbx(0.27, 0.4, 0.27, 0.035), pants, 0, -0.19, 0, hip);
     const knee = new THREE.Group(); knee.position.y = -0.38; hip.add(knee);
@@ -357,23 +358,23 @@ function buildBlocky(girl, st) {
     return { hip, knee, ankle };
   });
   part(rbx(0.6, 0.2, 0.31, 0.04), shirt, 0, 0.06, 0, hips); // pinggang
-  const chest = new THREE.Group(); chest.position.y = 0.14; hips.add(chest); AV.chest = chest;
+  const chest = new THREE.Group(); chest.position.y = 0.14; hips.add(chest); A.chest = chest;
   part(rbx(0.64, 0.52, 0.33, 0.06), shirt, 0, 0.25, 0, chest);
   if (izar) part(rbx(0.2, 0.2, 0.335, 0.04), SKIN, -0.22, 0.4, 0, chest); // bahu kanan terbuka (idhtiba')
-  if (!girl && !ihramOn) {
+  if (!girl && !ih) {
     part(bx(0.34, 0.06, 0.345), 0x146e65, 0, 0.5, 0, chest); // kerah koko
     for (let k = 0; k < 3; k++) part(bx(0.045, 0.045, 0.02), GOLD, 0, 0.4 - k * 0.11, 0.17, chest, { cast: false });
   }
-  if (girl && !ihramOn) part(bx(0.5, 0.03, 0.335), GOLD, 0, 0.02, 0, chest, { cast: false });
-  AV.skirt = null;
+  if (girl && !ih) part(bx(0.5, 0.03, 0.335), GOLD, 0, 0.02, 0, chest, { cast: false });
+  A.skirt = null;
   if (girl) {
-    AV.skirt = part(pyr(0.41, 0.6, 0.8), shirt, 0, -0.36, 0, hips, { double: true, s: [1, 1, 0.55] });
-    if (!ihramOn) part(pyr(0.6, 0.62, 0.05), GOLD, 0, -0.73, 0, hips, { double: true, s: [1, 1, 0.56] }).castShadow = false;
+    A.skirt = part(pyr(0.41, 0.6, 0.8), shirt, 0, -0.36, 0, hips, { double: true, s: [1, 1, 0.55] });
+    if (!ih) part(pyr(0.6, 0.62, 0.05), GOLD, 0, -0.73, 0, hips, { double: true, s: [1, 1, 0.56] }).castShadow = false;
   } else if (izar) {
-    AV.skirt = part(pyr(0.41, 0.52, 0.58), IHRAM, 0, -0.23, 0, hips, { double: true, s: [1, 1, 0.56] });
+    A.skirt = part(pyr(0.41, 0.52, 0.58), IHRAM, 0, -0.23, 0, hips, { double: true, s: [1, 1, 0.56] });
   }
   part(bx(0.2, 0.08, 0.2), SKIN, 0, 0.54, 0, chest); // leher
-  AV.arms = [-1, 1].map((sd) => {
+  A.arms = [-1, 1].map((sd) => {
     const sh = new THREE.Group(); sh.position.set(0.445 * sd, 0.44, 0); chest.add(sh);
     part(rbx(0.24, 0.3, 0.24, 0.035), izar && sd < 0 ? SKIN : shirt, 0, -0.11, 0, sh);
     const el = new THREE.Group(); el.position.y = -0.26; sh.add(el);
@@ -382,9 +383,9 @@ function buildBlocky(girl, st) {
     return { sh, el, sd };
   });
   // kepala balok & wajah
-  const head = new THREE.Group(); head.position.y = 0.82; chest.add(head); AV.head = head;
+  const head = new THREE.Group(); head.position.y = 0.82; chest.add(head); A.head = head;
   part(rbx(0.5, 0.48, 0.46, 0.07), SKIN, 0, 0, 0, head);
-  const eyes = new THREE.Group(); head.add(eyes); AV.eyes = eyes;
+  const eyes = new THREE.Group(); head.add(eyes); A.eyes = eyes;
   const F = 0.232;
   for (const sd of [-1, 1]) {
     part(AGEO.eye, 0x1b1410, 0.1 * sd, 0.03, F, eyes, { s: [0.95, 1.35, 0.3], cast: false });
@@ -392,9 +393,9 @@ function buildBlocky(girl, st) {
     part(bx(0.1, 0.022, 0.02), 0x2a1d14, 0.1 * sd, 0.125, F, head, { rz: -0.1 * sd, cast: false });
     part(AGEO.cheek, 0xf2a09a, 0.165 * sd, -0.05, F - 0.006, head, { s: [1.1, 0.7, 0.25], cast: false });
   }
-  AV.mouth = part(AGEO.mouth, 0x7a2e22, 0, -0.085, F, head, { rz: Math.PI, s: [1.25, 1.1, 1], cast: false });
+  A.mouth = part(AGEO.mouth, 0x7a2e22, 0, -0.085, F, head, { rz: Math.PI, s: [1.25, 1.1, 1], cast: false });
   if (girl) {
-    const hc = ihramOn ? IHRAM : st.head, t = 0.05;
+    const hc = ih ? IHRAM : st.head, t = 0.05;
     part(rbx(0.6, t + 0.02, 0.56, 0.02), hc, 0, 0.27, -0.01, head);
     part(bx(0.6, 0.58, t), hc, 0, -0.02, -0.255, head);
     for (const sd of [-1, 1]) part(bx(t, 0.58, 0.52), hc, 0.275 * sd, -0.02, 0.0, head);
@@ -404,36 +405,37 @@ function buildBlocky(girl, st) {
     part(bx(0.52, 0.06, 0.48), 0x2a1d14, 0, 0.25, 0, head); // rambut
     part(bx(0.52, 0.3, 0.05), 0x2a1d14, 0, 0.1, -0.235, head);
     for (const sd of [-1, 1]) part(bx(0.04, 0.16, 0.2), 0x2a1d14, 0.252 * sd, 0.15, -0.12, head, { cast: false });
-    if (!ihramOn) part(rbx(0.53, 0.14, 0.49, 0.02), st.head, 0, 0.31, 0, head); // peci
+    if (!ih) part(rbx(0.53, 0.14, 0.49, 0.02), st.head, 0, 0.31, 0, head); // peci
   }
 }
-function buildAvatar() {
-  while (body.children.length) body.remove(body.children[0]);
-  if (avatarStyle === 'block') { AV.girl = avatarKind === 'girl'; AV.block = true; buildBlocky(AV.girl, AV_STYLE[avatarKind]); return; }
-  AV.block = false;
-  const st = AV_STYLE[avatarKind], girl = avatarKind === 'girl';
-  const izar = ihramOn && !girl; // ihram laki-laki: dua kain putih (izar & rida'), bahu kanan terbuka
-  const shirt = ihramOn ? IHRAM : st.shirt, pants = izar ? SKIN : st.pants, sleeve = ihramOn ? IHRAM : st.sleeve;
-  const hips = new THREE.Group(); hips.position.y = 0.92; body.add(hips); AV.hips = hips;
+function buildRig(B, A, kind, style, ih) {
+  for (const k of Object.keys(A)) delete A[k];
+  while (B.children.length) B.remove(B.children[0]);
+  if (style === 'block') { A.girl = kind === 'girl'; A.block = true; buildBlocky(B, A, A.girl, AV_STYLE[kind], ih); return; }
+  A.block = false;
+  const st = AV_STYLE[kind], girl = kind === 'girl';
+  const izar = ih && !girl; // ihram laki-laki: dua kain putih (izar & rida'), bahu kanan terbuka
+  const shirt = ih ? IHRAM : st.shirt, pants = izar ? SKIN : st.pants, sleeve = ih ? IHRAM : st.sleeve;
+  const hips = new THREE.Group(); hips.position.y = 0.92; B.add(hips); A.hips = hips;
   // kaki: pinggul -> lutut -> pergelangan
-  AV.legs = [-1, 1].map((sd) => {
+  A.legs = [-1, 1].map((sd) => {
     const hip = new THREE.Group(); hip.position.set(0.1 * sd, 0, 0); hips.add(hip);
     part(AGEO.thigh, pants, 0, -0.2, 0, hip);
     const knee = new THREE.Group(); knee.position.y = -0.42; hip.add(knee);
     part(AGEO.shin, pants, 0, -0.2, 0, knee);
     const ankle = new THREE.Group(); ankle.position.y = -0.44; knee.add(ankle);
-    part(AGEO.foot, ihramOn ? 0x8a6a4a : 0x2b2b2b, 0, -0.015, 0.05, ankle);
+    part(AGEO.foot, ih ? 0x8a6a4a : 0x2b2b2b, 0, -0.015, 0.05, ankle);
     return { hip, knee, ankle };
   });
   // badan
-  const chest = new THREE.Group(); hips.add(chest); AV.chest = chest;
+  const chest = new THREE.Group(); hips.add(chest); A.chest = chest;
   part(AGEO.torso, shirt, 0, 0.3, 0, chest, { s: [1.05, 1, 0.75] });
-  if (!girl && !ihramOn) for (let k = 0; k < 3; k++) part(AGEO.button, GOLD, 0, 0.52 - k * 0.1, 0.152, chest, { cast: false });
-  AV.skirt = girl ? part(AGEO.skirt, shirt, 0, -0.4, 0, hips, { double: true, s: [1, 1, 0.88] }) : izar ? part(AGEO.izar, IHRAM, 0, -0.26, 0, hips, { double: true, s: [1, 1, 0.85] }) : null;
-  AV.girl = girl;
+  if (!girl && !ih) for (let k = 0; k < 3; k++) part(AGEO.button, GOLD, 0, 0.52 - k * 0.1, 0.152, chest, { cast: false });
+  A.skirt = girl ? part(AGEO.skirt, shirt, 0, -0.4, 0, hips, { double: true, s: [1, 1, 0.88] }) : izar ? part(AGEO.izar, IHRAM, 0, -0.26, 0, hips, { double: true, s: [1, 1, 0.85] }) : null;
+  A.girl = girl;
   part(AGEO.neck, SKIN, 0, 0.68, 0, chest);
   // tangan: bahu -> siku
-  AV.arms = [-1, 1].map((sd) => {
+  A.arms = [-1, 1].map((sd) => {
     const sh = new THREE.Group(); sh.position.set(0.27 * sd, 0.6, 0); chest.add(sh);
     part(AGEO.upper, izar && sd < 0 ? SKIN : sleeve, 0, -0.16, 0, sh);
     const el = new THREE.Group(); el.position.y = -0.33; sh.add(el);
@@ -442,9 +444,9 @@ function buildAvatar() {
     return { sh, el, sd };
   });
   // kepala & wajah
-  const head = new THREE.Group(); head.position.y = 0.86; chest.add(head); AV.head = head;
+  const head = new THREE.Group(); head.position.y = 0.86; chest.add(head); A.head = head;
   part(AGEO.head, SKIN, 0, 0, 0, head);
-  const eyes = new THREE.Group(); head.add(eyes); AV.eyes = eyes;
+  const eyes = new THREE.Group(); head.add(eyes); A.eyes = eyes;
   for (const sd of [-1, 1]) {
     part(AGEO.eye, 0xffffff, 0.07 * sd, 0.025, 0.165, eyes, { s: [1, 1.1, 0.55], cast: false });
     part(AGEO.pupil, 0x2a1a10, 0.07 * sd, 0.022, 0.19, eyes, { cast: false });
@@ -453,17 +455,18 @@ function buildAvatar() {
     if (!girl) part(AGEO.ear, SKIN, 0.195 * sd, 0, 0, head, { s: [0.5, 1, 0.8], cast: false });
   }
   part(AGEO.nose, 0xdcae86, 0, -0.015, 0.2, head, { cast: false });
-  AV.mouth = part(AGEO.mouth, 0x8a3a2a, 0, -0.078, 0.183, head, { rz: Math.PI, cast: false });
+  A.mouth = part(AGEO.mouth, 0x8a3a2a, 0, -0.078, 0.183, head, { rz: Math.PI, cast: false });
   if (girl) {
-    const hc = ihramOn ? IHRAM : st.head;
+    const hc = ih ? IHRAM : st.head;
     part(AGEO.hijabTop, hc, 0, 0, -0.005, head, { double: true });
     part(AGEO.hijabSide, hc, 0, 0, -0.005, head, { double: true });
     part(AGEO.drape, hc, 0, -0.27, -0.01, head, { double: true });
   } else {
     part(AGEO.hairCap, 0x2a1d14, 0, 0.004, -0.01, head, { rx: -0.55 });
-    if (!ihramOn) part(AGEO.peci, st.head, 0, 0.17, -0.01, head); // laki-laki tidak menutup kepala saat ihram
+    if (!ih) part(AGEO.peci, st.head, 0, 0.17, -0.01, head); // laki-laki tidak menutup kepala saat ihram
   }
 }
+function buildAvatar() { buildRig(body, AV, avatarKind, avatarStyle, ihramOn); }
 function avatarPicker() {
   const b = (on, act, arg, label) => `<button class="btn ${on ? '' : 'alt'} sm" data-act="${act}" data-arg="${arg}">${label}</button>`;
   return `Karakter: ${b(avatarKind === 'boy', 'avatar', 'boy', '👦 Putra')} ${b(avatarKind === 'girl', 'avatar', 'girl', '👧 Putri')}
@@ -475,28 +478,29 @@ function buildPlayer() {
   player.position.set(0, 0, -14);
   scene.add(player);
 }
-const setIhram = (on) => { if (ihramOn === on) return; ihramOn = on; buildAvatar(); };
+const setIhram = (on) => { if (ihramOn === on) return; ihramOn = on; buildAvatar(); MP.force = true; };
 
 // Animasi: langkah kaki mengikuti jarak tempuh, ayunan tangan berlawanan, napas, kedip, menoleh, gembira.
-const anim = { phase: 0, blinkT: 2, blink: 0, cheer: 0, oops: 0, look: 0, prevYaw: 0, lean: 0 };
-const avatarCheer = () => { anim.cheer = 0.9; };
+const newAnim = () => ({ phase: 0, blinkT: rand(1, 4), blink: 0, cheer: 0, oops: 0, look: 0, prevYaw: 0, lean: 0, seed: rand(0, 6) });
+const anim = newAnim();
+const avatarCheer = () => { anim.cheer = 0.9; MP.emote++; MP.force = true; };
 const avatarOops = () => { anim.oops = 0.6; };
-function animateAvatar(dt, speed, t) {
-  if (!AV.legs) return;
+function animateRig(A, B, root, an, dt, speed, t, look) {
+  if (!A.legs) return;
   const run = clamp((speed - 6.5) / 3.5, 0, 1), amp = clamp(speed / 4, 0, 1), idle = 1 - amp;
   const stride = 1.6 + 0.6 * run;
-  anim.phase += (speed * dt / stride) * Math.PI;
-  const p = anim.phase;
-  const gk = AV.girl ? (AV.block ? 0.55 : 0.7) : 1; // langkah lebih kecil saat memakai gamis
-  const A = (0.5 + 0.3 * run) * amp * gk, B = (0.62 + 0.6 * run) * amp * gk;
-  AV.legs.forEach((L, i) => {
+  an.phase += (speed * dt / stride) * Math.PI;
+  const p = an.phase;
+  const gk = A.girl ? (A.block ? 0.55 : 0.7) : 1; // langkah lebih kecil saat memakai gamis
+  const LA = (0.5 + 0.3 * run) * amp * gk, LB = (0.62 + 0.6 * run) * amp * gk;
+  A.legs.forEach((L, i) => {
     const ph = i ? p + Math.PI : p, si = Math.sin(ph), co = Math.cos(ph);
-    L.hip.rotation.x = -A * si;
-    L.knee.rotation.x = B * Math.max(0, co) + 0.05 * amp;
+    L.hip.rotation.x = -LA * si;
+    L.knee.rotation.x = LB * Math.max(0, co) + 0.05 * amp;
     L.ankle.rotation.x = -(L.hip.rotation.x + L.knee.rotation.x) * 0.85 + 0.25 * amp * Math.max(0, -co) * (si < 0 ? 1 : 0);
   });
-  const ck = anim.cheer > 0 ? Math.sin(Math.PI * (1 - anim.cheer / 0.9)) : 0;
-  AV.arms.forEach((a, i) => {
+  const ck = an.cheer > 0 ? Math.sin(Math.PI * (1 - an.cheer / 0.9)) : 0;
+  A.arms.forEach((a, i) => {
     const ph = i ? p + Math.PI : p;
     const swing = (0.45 + 0.4 * run) * amp * Math.sin(ph) + 0.05 * Math.sin(t * 1.1 + i) * idle;
     a.sh.rotation.x = lerp(swing, -2.7, ck);
@@ -504,34 +508,180 @@ function animateAvatar(dt, speed, t) {
     a.el.rotation.x = lerp(-(0.2 + 0.7 * run) * amp - 0.12, -0.3, ck);
   });
   const c = Math.abs(Math.cos(p));
-  body.position.y = (0.035 + 0.05 * run) * amp * c + 0.22 * ck;
-  AV.hips.rotation.y = 0.1 * amp * Math.sin(p);
-  AV.chest.rotation.y = -0.17 * amp * Math.sin(p);
-  AV.chest.scale.y = 1 + 0.014 * Math.sin(t * 2.2) * idle;
-  if (AV.skirt) { AV.skirt.rotation.x = 0.05 * amp * Math.sin(p * 2); AV.skirt.scale.set(1 + 0.04 * amp * Math.abs(Math.sin(p)), 1, 1 + 0.08 * amp * Math.abs(Math.sin(p))); }
+  B.position.y = (0.035 + 0.05 * run) * amp * c + 0.22 * ck;
+  A.hips.rotation.y = 0.1 * amp * Math.sin(p);
+  A.chest.rotation.y = -0.17 * amp * Math.sin(p);
+  A.chest.scale.y = 1 + 0.014 * Math.sin(t * 2.2) * idle;
+  if (A.skirt) { A.skirt.rotation.x = 0.05 * amp * Math.sin(p * 2); A.skirt.scale.set(1 + 0.04 * amp * Math.abs(Math.sin(p)), 1, 1 + 0.08 * amp * Math.abs(Math.sin(p))); }
   // condong saat berlari & berbelok
-  const yawRate = deltaRad(anim.prevYaw, player.rotation.y) / Math.max(dt, 1e-3);
-  anim.prevYaw = player.rotation.y;
-  anim.lean += (clamp(-yawRate * 0.05 * amp, -0.16, 0.16) - anim.lean) * (1 - Math.exp(-6 * dt));
-  body.rotation.x = 0.05 * amp + 0.13 * run;
-  body.rotation.z = anim.lean;
+  const yawRate = deltaRad(an.prevYaw, root.rotation.y) / Math.max(dt, 1e-3);
+  an.prevYaw = root.rotation.y;
+  an.lean += (clamp(-yawRate * 0.05 * amp, -0.16, 0.16) - an.lean) * (1 - Math.exp(-6 * dt));
+  B.rotation.x = 0.05 * amp + 0.13 * run;
+  B.rotation.z = an.lean;
   // kepala menoleh ke arah tujuan (atau melihat sekeliling saat diam)
   let want = 0;
-  const tg = typeof currentTarget === 'function' ? currentTarget() : null;
-  if (tg) want = clamp(deltaRad(player.rotation.y, Math.atan2(tg.x - player.position.x, tg.z - player.position.z)), -0.5, 0.5) * (0.4 + 0.6 * idle);
-  want += 0.3 * Math.sin(t * 0.6) * idle * (tg ? 0.3 : 1);
-  anim.look += (want - anim.look) * (1 - Math.exp(-4 * dt));
-  AV.head.rotation.y = anim.look - AV.chest.rotation.y - AV.hips.rotation.y;
-  AV.head.rotation.x = -0.04 * amp - 0.25 * ck;
-  if (anim.oops > 0) { AV.head.rotation.y += Math.sin(t * 24) * 0.22 * (anim.oops / 0.6); anim.oops -= dt; }
+  if (look != null) want = clamp(look, -0.5, 0.5) * (0.4 + 0.6 * idle);
+  want += 0.3 * Math.sin(t * 0.6 + an.seed) * idle * (look != null ? 0.3 : 1);
+  an.look += (want - an.look) * (1 - Math.exp(-4 * dt));
+  A.head.rotation.y = an.look - A.chest.rotation.y - A.hips.rotation.y;
+  A.head.rotation.x = -0.04 * amp - 0.25 * ck;
+  if (an.oops > 0) { A.head.rotation.y += Math.sin(t * 24) * 0.22 * (an.oops / 0.6); an.oops -= dt; }
   // kedip & senyum
-  anim.blinkT -= dt;
-  if (anim.blinkT <= 0) { anim.blink = 0.13; anim.blinkT = rand(2, 5); }
-  if (anim.blink > 0) anim.blink -= dt;
-  AV.eyes.scale.y = anim.blink > 0 ? 0.12 : 1;
+  an.blinkT -= dt;
+  if (an.blinkT <= 0) { an.blink = 0.13; an.blinkT = rand(2, 5); }
+  if (an.blink > 0) an.blink -= dt;
+  A.eyes.scale.y = an.blink > 0 ? 0.12 : 1;
   const smile = 1 + 0.6 * ck;
-  AV.mouth.scale.set(smile, smile * (anim.oops > 0 ? 0.4 : 1), 1);
-  if (anim.cheer > 0) anim.cheer -= dt;
+  A.mouth.scale.set(smile, smile * (an.oops > 0 ? 0.4 : 1), 1);
+  if (an.cheer > 0) an.cheer -= dt;
+}
+function animateAvatar(dt, speed, t) {
+  const tg = typeof currentTarget === 'function' ? currentTarget() : null;
+  const look = tg ? deltaRad(player.rotation.y, Math.atan2(tg.x - player.position.x, tg.z - player.position.z)) : null;
+  animateRig(AV, body, player, anim, dt, speed, t, look);
+}
+
+// ------------------------------------------------------------------ dunia bersama (multiplayer ringan)
+// Pemain lain tampil sebagai karakter yang berjalan, lengkap dengan nama. Hanya posisi & tampilan yang dibagikan:
+// tidak ada chat, tidak ada interaksi, tidak saling menghalangi.
+const MP_API = '/api/live/world';
+const MP = { id: null, token: null, es: null, others: new Map(), online: 0, last: 0, beat: 0, sent: null, emote: 0, force: false, busy: false, retry: 0, joining: false };
+const mpLook = () => (avatarKind === 'girl' ? 'g' : 'b') + (avatarStyle === 'smooth' ? 's' : 'k') + (ihramOn ? 'i' : '');
+const mpBadge = (() => {
+  const el = document.createElement('button');
+  el.className = 'btn alt sm'; el.id = 'mpBadge'; el.title = 'Pemain lain di dunia ini'; el.style.display = 'none';
+  el.onclick = () => toast(MP.online > 1 ? `👥 ${MP.online - 1} pemain lain sedang bermain di sini bersamamu.` : '👥 Belum ada pemain lain di sini. Ajak teman membuka game ini!');
+  const tools = $('#tools'); if (tools) tools.prepend(el);
+  return el;
+})();
+function mpSetOnline(n) {
+  MP.online = n;
+  mpBadge.style.display = MP.id ? '' : 'none';
+  mpBadge.textContent = '👥 ' + Math.max(0, n - 1);
+}
+async function mpJoin() {
+  if (!SET.mp || MP.id || MP.joining || !MODE) return;
+  MP.joining = true;
+  try {
+    const r = await fetch(MP_API + '/join', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: { ri: 'islam', rm: 'iman', mh: 'manasik' }[MODE.key], name: playerName, kind: avatarKind, style: avatarStyle, x: player.position.x, z: player.position.z, r: player.rotation.y }) });
+    if (!r.ok) throw new Error('join ' + r.status);
+    const j = await r.json();
+    if (!SET.mp) { MP.joining = false; return; }
+    MP.id = j.id; MP.token = j.token; MP.retry = 0; MP.force = true;
+    const es = new EventSource(`${MP_API}/stream?id=${encodeURIComponent(j.id)}&token=${encodeURIComponent(j.token)}`);
+    MP.es = es;
+    es.onmessage = (ev) => { try { mpOnSnap(JSON.parse(ev.data)); } catch (e) { /* abaikan */ } };
+    es.onerror = () => { if (es.readyState === 2 && MP.es === es) mpReset(true); };
+    mpSetOnline(1);
+  } catch (e) {
+    mpReset(true);
+  }
+  MP.joining = false;
+}
+function mpReset(again) {
+  if (MP.es) try { MP.es.close(); } catch (e) { /* */ }
+  MP.es = null; MP.id = null; MP.token = null;
+  for (const o of MP.others.values()) scene.remove(o.root);
+  MP.others.clear();
+  mpSetOnline(0);
+  if (again && SET.mp) { MP.retry = Math.min(MP.retry + 1, 6); setTimeout(mpJoin, 2000 * MP.retry); }
+}
+function mpLeave() {
+  if (MP.id) {
+    try { navigator.sendBeacon(MP_API + '/leave', JSON.stringify({ id: MP.id, token: MP.token })); } catch (e) { /* */ }
+  }
+  mpReset(false);
+}
+addEventListener('pagehide', mpLeave);
+function mpOnSnap(m) {
+  const now = performance.now();
+  const seen = new Set();
+  for (const e of m.p) {
+    const [id, name, look, x, z, r, v, zn, em] = e;
+    seen.add(id);
+    if (id === MP.id) continue;
+    let o = MP.others.get(id);
+    if (!o) {
+      o = { root: new THREE.Group(), body: new THREE.Group(), A: {}, an: newAnim(), buf: [], look: '', em, x, z, r, spd: 0 };
+      o.root.add(o.body); o.root.position.set(x, 0, z); o.root.rotation.y = r;
+      scene.add(o.root);
+      o.lbl = label(o.root, '', { cls: 'mp', y: 2.55, max: 34 });
+      MP.others.set(id, o);
+    }
+    if (o.look !== look) {
+      o.look = look;
+      buildRig(o.body, o.A, look[0] === 'g' ? 'girl' : 'boy', look[1] === 's' ? 'smooth' : 'block', look[2] === 'i');
+      o.body.traverse((c) => { if (c.isMesh) c.castShadow = false; });
+    }
+    const nm = name || 'Sahabat';
+    if (o.name !== nm || o.zn !== zn) {
+      o.name = nm; o.zn = zn;
+      const z0 = zn >= 0 && zones[zn] ? `<br><small>🎯 ${esc(zones[zn].title || 'sedang misi')}</small>` : '';
+      o.lbl.el.innerHTML = esc(nm) + z0;
+    }
+    if (em > o.em) o.an.cheer = 0.9;
+    o.em = em;
+    o.buf.push({ t: now, x, z, r });
+    if (o.buf.length > 12) o.buf.shift();
+  }
+  for (const id of m.g || []) { const o = MP.others.get(id); if (o) { scene.remove(o.root); MP.others.delete(id); } }
+  if (m.full) for (const [id, o] of MP.others) if (!seen.has(id)) { scene.remove(o.root); MP.others.delete(id); }
+  mpSetOnline(m.n);
+}
+const _mpv = new V3();
+function mpUpdate(dt, t) {
+  if (!MP.id) return;
+  const now = performance.now();
+  // kirim posisi sendiri: ±4x per detik saat bergerak, detak tiap 4 detik saat diam
+  if (!MP.busy && state !== S.TITLE) {
+    const p = player.position, s = MP.sent;
+    const moved = !s || Math.hypot(p.x - s.x, p.z - s.z) > 0.08 || Math.abs(deltaRad(s.r, player.rotation.y)) > 0.06;
+    const zn = activeZone ? zones.indexOf(activeZone) : -1;
+    if ((moved && now - MP.last > 250) || MP.force || now - MP.last > 4000 || (s && s.zn !== zn)) {
+      MP.busy = true; MP.force = false; MP.last = now;
+      const v = Math.hypot(vel.x, vel.z);
+      MP.sent = { x: p.x, z: p.z, r: player.rotation.y, zn };
+      fetch(MP_API + '/pos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+        body: JSON.stringify({ id: MP.id, token: MP.token, x: p.x, z: p.z, r: player.rotation.y, v, zn, e: MP.emote, look: mpLook() }) })
+        .then((r) => { if (r.status === 403) mpReset(true); })
+        .catch(() => {})
+        .finally(() => { MP.busy = false; });
+    }
+  }
+  // tampilkan maksimal N pemain terdekat (lebih sedikit di HP / kualitas ringan)
+  const maxShow = QL.level >= 2 ? 16 : QL.level === 1 ? 10 : 6;
+  const near = [];
+  const rt = now - 280; // render sedikit di belakang agar gerak tetap mulus
+  for (const o of MP.others.values()) {
+    const b = o.buf;
+    let x = o.x, z = o.z, r = o.r;
+    if (b.length) {
+      let i = b.length - 1;
+      while (i > 0 && b[i - 1].t > rt) i--;
+      const B1 = b[i], B0 = b[i - 1];
+      if (B0 && rt >= B0.t && rt <= B1.t) {
+        const k = (rt - B0.t) / Math.max(1, B1.t - B0.t);
+        x = lerp(B0.x, B1.x, k); z = lerp(B0.z, B1.z, k); r = B0.r + deltaRad(B0.r, B1.r) * k;
+      } else if (rt > B1.t) { x = B1.x; z = B1.z; r = B1.r; } else { x = b[0].x; z = b[0].z; r = b[0].r; }
+      while (b.length > 2 && b[1].t < rt) b.shift();
+    }
+    const dx = x - o.root.position.x, dz = z - o.root.position.z;
+    const sp = Math.hypot(dx, dz) / Math.max(dt, 1e-3);
+    o.spd += (Math.min(sp, 12) - o.spd) * (1 - Math.exp(-10 * dt));
+    if (o.spd < 0.15) o.spd = 0;
+    o.root.position.set(x, 0, z);
+    o.root.rotation.y += deltaRad(o.root.rotation.y, r) * (1 - Math.exp(-14 * dt));
+    o.x = x; o.z = z; o.r = r;
+    near.push([_mpv.set(x, 0, z).distanceToSquared(player.position), o]);
+  }
+  near.sort((a, b) => a[0] - b[0]);
+  near.forEach(([d2, o], i) => {
+    const vis = i < maxShow && d2 < 75 * 75;
+    o.root.visible = vis;
+    if (vis) animateRig(o.A, o.body, o.root, o.an, dt, o.spd, t, null);
+  });
 }
 const SPAWN = new V3(0, 0, -14);
 
@@ -656,6 +806,7 @@ function beginPlay() {
   state = S.EXPLORE;
   startAmbient();
   toast(`Assalamu'alaikum${playerName ? ', ' + esc(playerName) : ''}! Ikuti petunjuk tujuan di atas layar.`);
+  mpJoin();
 }
 actions.start = beginPlay;
 actions.avatar = (k) => {
@@ -1481,6 +1632,7 @@ function frame() {
   updateBobbers(t, dt);
   updateParticles(dt);
   updateGuide(t);
+  mpUpdate(dt, t);
   updateCamera(dt);
   updateSunPos();
   monitorQuality(dt);
@@ -2214,6 +2366,7 @@ function showSettings() {
     ${row('kids', 'Mode Anak (kuis 3 pilihan, misi Puasa lebih mudah)', SET.kids)}
     ${row('joy', 'Joystick sentuh', showJoy)}
     ${row('big', 'Huruf lebih besar', SET.fs > 1)}
+    ${row('mp', 'Bermain bersama (lihat pemain lain yang sedang bermain)', SET.mp)}
     <p>${avatarPicker()}</p>
     <p>Kualitas grafis: ${['auto', 'low', 'high'].map((q) => `<button class="btn ${SET.quality === q ? '' : 'alt'} sm" data-act="setQ" data-arg="${q}">${qn[q]}</button>`).join(' ')}</p>
     <div class="row"><button class="btn" data-act="panelDone">Selesai</button><button class="btn alt" data-act="switchMode">← Menu utama</button></div>`, false);
@@ -2225,6 +2378,7 @@ actions.setT = (k) => {
   else SET[k] = !SET[k];
   if (k === 'sound') { if (SET.sound) startAmbient(); setAmbient(SET.sound); }
   if (k === 'tts' && !SET.tts) stopSpeak();
+  if (k === 'mp') { if (SET.mp) mpJoin(); else mpLeave(); }
   saveSet(); showSettings();
 };
 actions.setQ = (q) => { SET.quality = q; saveSet(); applyQuality(q === 'low' ? 0 : q === 'high' ? 2 : defaultQ()); showSettings(); };
@@ -2742,7 +2896,7 @@ resetSun();
 $('#loading').remove();
 requestAnimationFrame(frame);
 const startKey = location.hash.replace('#', '');
-window.__RI = { VERSION, get state() { return state; }, zones, player, done, cam, tryEnter, actions, get activeZone() { return activeZone; }, get mode() { return MODE && MODE.key; }, setIhram };
+window.__RI = { VERSION, get state() { return state; }, zones, player, done, cam, tryEnter, actions, get activeZone() { return activeZone; }, get mode() { return MODE && MODE.key; }, setIhram, mp: MP };
 if (MODES[startKey]) boot(startKey); else location.replace('./');
 // Ganti mode lewat tautan (#islam / #iman) saat halaman sudah terbuka → muat ulang dengan mode baru
 addEventListener('hashchange', () => { const k = location.hash.replace('#', ''); if (!MODE || k !== Object.keys(MODES).find((m) => MODES[m] === MODE)) location.reload(); });

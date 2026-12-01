@@ -15,6 +15,7 @@ Kumpulan game edukasi Islami gratis yang dimainkan langsung di browser (komputer
 | | **Wudhu & Shalat** | Urutan wudhu, rukun wudhu, gerakan & bacaan shalat |
 | Edisi spesial | **Edisi Ramadhan** | 30 hari misi: pelajaran, kuis, dan checklist amalan |
 | | **Jejak Hijrah** | Peta perjalanan Makkah → Gua Tsur → Quba → Madinah dengan kisah & kuis |
+| Bermain bersama | Game 3D | Pemain lain di mode yang sama tampil berjalan & menjalankan misi (nama + karakter saja, tanpa chat). Bisa dimatikan di ⚙️ Pengaturan |
 | Majelis & kelas | **Kuis Live** (`/live.html`) | Ustadz/guru menampilkan soal di layar, jamaah menjawab dari HP (kode + QR), skor kecepatan, soal bawaan atau buatan sendiri |
 
 Fitur bersama: sertifikat PNG, progres tersimpan di browser, narasi suara (Web Speech API), mode anak, ukuran huruf, kontrol sentuh,
@@ -33,6 +34,7 @@ web/                 Situs yang sedang live (tanpa build step)
   play.html, game.js Mesin 3D Three.js: mode Rukun Islam, Rukun Iman, Manasik
   *.html + js/       Mini game, Edisi Ramadhan, Jejak Hijrah, Kuis Live (js/common.js = utilitas bersama)
 live/server.js       Server Kuis Live (Node tanpa dependensi, SSE + JSON)
+live/world.js        Dunia bersama game 3D: posisi pemain lain (POST ±4x/detik, SSE 5x/detik, 30 pemain per dunia)
 tools/               build-live-bank.mjs: membuat bank soal Kuis Live dari soal-soal game
 unity/Assets/        Proyek Unity (Rukun Islam): skrip C# + menu Setup & Build WebGL. Lihat unity/README.md.
 deploy/server/       Deploy produksi: Nginx + Kuis Live (docker compose), rilis via symlink, skrip reverse proxy/TLS

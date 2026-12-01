@@ -5,6 +5,7 @@
 'use strict';
 const http = require('http');
 const crypto = require('crypto');
+const world = require('./world');
 
 const PORT = +process.env.PORT || 3000;
 const PREFIX = '/api/live';
@@ -152,7 +153,8 @@ const server = http.createServer(async (req, res) => {
   const parts = path.slice(PREFIX.length).split('/').filter(Boolean);
 
   try {
-    if (req.method === 'GET' && parts[0] === 'health') return json(res, 200, { ok: true, rooms: rooms.size });
+    if (req.method === 'GET' && parts[0] === 'health') return json(res, 200, { ok: true, rooms: rooms.size, world: world.stats() });
+    if (await world.handle(req, res, parts, url, ip, { json, readBody, limited })) return;
 
     if (req.method === 'POST' && parts.length === 1 && parts[0] === 'rooms') {
       if (limited(ip, 'create', 15, 10 * 60 * 1000)) return json(res, 429, { error: 'Terlalu banyak ruangan dibuat. Coba lagi nanti.' });
