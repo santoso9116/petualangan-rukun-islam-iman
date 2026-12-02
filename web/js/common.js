@@ -50,7 +50,7 @@ export function htmlToSpeech(html) {
   const d = document.createElement('div');
   d.innerHTML = html;
   d.querySelectorAll('.ar, .no-tts, button').forEach((n) => n.remove());
-  return d.textContent.replace(/\s+/g, ' ').replace(/saw\./g, 'shallallahu alaihi wasallam').replace(/a\.s\./g, 'alaihissalam')
+  return d.textContent.replace(/\s+/g, ' ').replace(/saw\./g, 'shallallahu alaihi wasallam').replace(/ﷺ/g, ' shallallahu alaihi wasallam').replace(/r\.a\./g, 'radhiyallahu anhu').replace(/a\.s\./g, 'alaihissalam')
     .replace(/QS\./g, 'Surah').replace(/HR\./g, 'hadis riwayat').trim();
 }
 export function speak(htmlOrText) {

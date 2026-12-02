@@ -13,6 +13,7 @@ Kumpulan game edukasi Islami gratis yang dimainkan langsung di browser (komputer
 | | **Asmaul Husna** | Kartu memori 99 nama Allah beserta artinya, 17 level |
 | | **Doa Harian** | 15 doa: cocokkan situasi lalu susun lafaznya (Arab, latin, arti, sumber) |
 | | **Wudhu & Shalat** | Urutan wudhu, rukun wudhu, gerakan & bacaan shalat |
+| Sirah | **Sirah Nabawiyah** (`/sirah.html`) | 13 bab dari Tahun Gajah hingga wafatnya Nabi ﷺ: diorama 3D, kisah per adegan, hikmah, kuis. Nabi ﷺ dan tokoh mulia tampil sebagai kaligrafi nama (tanpa wajah/tubuh) |
 | Edisi spesial | **Edisi Ramadhan** | 30 hari misi: pelajaran, kuis, dan checklist amalan |
 | | **Jejak Hijrah** | Peta perjalanan Makkah → Gua Tsur → Quba → Madinah dengan kisah & kuis |
 | Bermain bersama | Game 3D | Pemain lain di mode yang sama tampil berjalan & menjalankan misi (nama + karakter saja, tanpa chat). Bisa dimatikan di ⚙️ Pengaturan |
@@ -34,6 +35,7 @@ web/                 Situs yang sedang live (tanpa build step)
   play.html, game.js Mesin 3D Three.js: mode Rukun Islam, Rukun Iman, Manasik
   *.html + js/       Mini game, Edisi Ramadhan, Jejak Hijrah, Kuis Live (js/common.js = utilitas bersama)
 live/server.js       Server Kuis Live (Node tanpa dependensi, SSE + JSON)
+web/vendor/fonts/    Amiri (subset huruf Arab, lisensi SIL OFL) untuk kaligrafi Sirah
 live/world.js        Dunia bersama game 3D: posisi pemain lain (POST ±4x/detik, SSE 5x/detik, 30 pemain per dunia)
 tools/               build-live-bank.mjs: membuat bank soal Kuis Live dari soal-soal game
 unity/Assets/        Proyek Unity (Rukun Islam): skrip C# + menu Setup & Build WebGL. Lihat unity/README.md.

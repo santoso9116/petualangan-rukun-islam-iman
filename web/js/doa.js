@@ -1,4 +1,4 @@
-import { $, store, shuffle, sfx, confetti, topbar, ttsButton, certificate, playerName, esc } from './common.js?v=1.2.0';
+import { $, store, shuffle, sfx, confetti, topbar, ttsButton, certificate, playerName, esc } from './common.js?v=1.6.0';
 
 // [ikon, situasi, arab, latin, arti, sumber]
 const DOA = [

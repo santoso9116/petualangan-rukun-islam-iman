@@ -1,4 +1,4 @@
-import { $, store, esc, settings, saveSettings, playerName, setPlayerName } from './common.js?v=1.2.0';
+import { $, store, esc, settings, saveSettings, playerName, setPlayerName } from './common.js?v=1.6.0';
 
 const cnt = (k, n) => { const d = store.get(k, []); return [Array.isArray(d) ? d.filter(Boolean).length : 0, n]; };
 const objCnt = (k, n) => { const d = store.get(k, {}); return [Object.keys(d || {}).length, n]; };
@@ -15,6 +15,9 @@ const SECTIONS = [
     { href: 'asmaul-husna.html', ic: '💎', t: 'Asmaul Husna', d: 'Kartu memori 99 nama Allah beserta artinya.', p: () => prog(objCnt('ah_stars', 17), 'level'), tag: 'BARU' },
     { href: 'doa.html', ic: '🤲', t: 'Doa Harian', d: 'Cocokkan situasi dengan doanya, lalu susun lafaznya.', p: () => prog(cnt('doa_done', 15), 'doa'), tag: 'BARU' },
     { href: 'wudhu-shalat.html', ic: '💧', t: 'Wudhu & Shalat', d: 'Urutkan tata cara wudhu dan gerakan shalat beserta bacaannya.', p: () => prog(cnt('ws_done', 4), 'tahap'), tag: 'BARU' },
+  ]],
+  ['📜 Sirah Nabawiyah', [
+    { href: 'sirah.html', ic: '📜', t: 'Sirah Nabawiyah', d: 'Perjalanan hidup Rasulullah ﷺ dari Tahun Gajah hingga wafat: 13 bab dengan diorama 3D, kisah, hikmah, dan kuis.', p: () => prog(cnt('srh_done', 13), 'bab'), tag: 'BARU' },
   ]],
   ['⭐ Edisi Spesial', [
     { href: 'ramadhan.html', ic: '🏮', t: 'Edisi Ramadhan', d: '30 hari misi harian: amalan, kisah, dan kuis menuju Idul Fitri.', p: () => prog(objCnt('rmd_days', 30), 'hari'), tag: 'BARU' },

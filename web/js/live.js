@@ -1,5 +1,5 @@
-import { $, shuffle, sfx, confetti, topbar, esc, playerName, setPlayerName, toast } from './common.js?v=1.2.0';
-import { BANK } from './live-bank.js?v=1.2.0';
+import { $, shuffle, sfx, confetti, topbar, esc, playerName, setPlayerName, toast } from './common.js?v=1.6.0';
+import { BANK } from './live-bank.js?v=1.6.0';
 
 const API = './api/live';
 const COL = ['#d64541', '#2f80d1', '#d4a017', '#27a85a'];

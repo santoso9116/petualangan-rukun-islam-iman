@@ -1,4 +1,4 @@
-import { $, store, shuffle, sfx, toast, confetti, topbar, ttsButton, certificate, playerName } from './common.js?v=1.2.0';
+import { $, store, shuffle, sfx, toast, confetti, topbar, ttsButton, certificate, playerName } from './common.js?v=1.6.0';
 
 // 29 huruf hijaiyah: [huruf, nama, konsonan untuk membaca harakat]
 const H = [

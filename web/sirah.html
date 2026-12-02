@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f3d2e">
+<title>Sirah Nabawiyah — Game Edukasi Islami</title>
+<meta name="description" content="Perjalanan hidup Rasulullah ﷺ dari sebelum kelahiran hingga wafat: diorama 3D, kisah, hikmah, dan kuis di setiap bab.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230f3d2e'/%3E%3Cpath d='M38 14a18 18 0 1 0 0 36a14 14 0 1 1 0-36z' fill='%23ffcc47'/%3E%3C/svg%3E">
+<link rel="preload" href="./vendor/fonts/amiri-bold-ar.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./css/common.css?v=1.6.0">
+<style>
+  @font-face { font-family: "SirahAmiriCss"; src: url("./vendor/fonts/amiri-bold-ar.woff2") format("woff2"); font-display: swap; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif, "SirahAmiriCss"; }
+  .ar, .callig, .ayah, .lg.n { font-family: "SirahAmiriCss", "Geeza Pro", "Noto Naskh Arabic", serif; }
+  .adab { text-align: center; }
+  .callig { display: flex; flex-direction: column; align-items: center; line-height: 1.1; margin: 4px 0 8px; direction: rtl;
+            background: linear-gradient(180deg, #fff3b0, #ffd04a 55%, #d99a12); -webkit-background-clip: text; background-clip: text; color: transparent;
+            filter: drop-shadow(0 0 10px rgba(255, 200, 70, .55)); }
+  .callig .m { font-size: 64px; } .callig .s { font-size: 26px; }
+  .bar { height: 10px; background: #12382f; border-radius: 6px; overflow: hidden; margin: 10px auto 4px; max-width: 420px; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, #1f8c61, #ffcc47); }
+  .small { font-size: .85em; color: var(--mint); } .center { text-align: center; } .big { font-size: 2em; margin: 4px 0; }
+  .sec { margin: 22px 0 8px; font-size: 1.05em; color: var(--mint); font-weight: 800; display: flex; align-items: center; gap: 8px; }
+  .sec::after { content: ""; flex: 1; height: 1px; background: #2b5c50; }
+  button.tile { font: inherit; cursor: pointer; } .tile.done { border-color: #2f8a5f; }
+  .chhead { display: flex; align-items: center; gap: 10px; margin: 6px 0 10px; flex-wrap: wrap; }
+  .chhead b { color: var(--gold); font-size: 1.1em; }
+  .btn.sm { padding: 8px 12px; font-size: .95em; }
+  #stage { position: relative; height: min(58vh, 560px); min-height: 280px; border-radius: 16px; overflow: hidden; background: #0b2a22; box-shadow: 0 8px 30px rgba(0,0,0,.35); touch-action: none; }
+  #stage canvas { display: block; }
+  #stage .hint { position: absolute; left: 10px; top: 8px; font-size: 12px; color: #fff; background: rgba(0,0,0,.35); padding: 3px 8px; border-radius: 8px; pointer-events: none; }
+  #stage .legend { position: absolute; left: 10px; bottom: 8px; right: 10px; font-size: 12px; color: #fff; text-shadow: 0 1px 2px #000; pointer-events: none; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .lg { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; vertical-align: middle; }
+  .lg.n { width: auto; height: auto; border: 0; color: #ffd04a; font-size: 18px; } .lg.s { background: #2fae8a; } .lg.l { background: #a04040; }
+  #dots { display: flex; gap: 6px; justify-content: center; margin: 10px 0 0; }
+  #dots i { width: 10px; height: 10px; border-radius: 50%; background: #2b5c50; display: inline-block; }
+  #dots i.on { background: #1f8c61; } #dots i.cur { background: var(--gold); transform: scale(1.3); }
+  #dots i.q { width: auto; height: 12px; line-height: 12px; padding: 0 4px; border-radius: 6px; font-size: 10px; font-style: normal; color: #fff; }
+  #card p { line-height: 1.6; }
+  .ayah { font-size: 30px; color: var(--gold); text-align: center; direction: rtl; line-height: 1.9; margin: 4px 0 0; }
+  .src { text-align: center; font-size: .85em; color: var(--mint); margin-bottom: 6px; }
+  @media (max-width: 560px) { #stage { height: 46vh; } .callig .m { font-size: 52px; } .ayah { font-size: 24px; } }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<noscript><p style="padding:20px">Aktifkan JavaScript untuk membuka Sirah Nabawiyah.</p></noscript>
+<script type="module" src="./js/sirah.js?v=1.6.2"></script>
+</body>
+</html>

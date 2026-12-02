@@ -1,4 +1,4 @@
-import { $, store, shuffle, sfx, confetti, topbar, certificate, playerName, esc } from './common.js?v=1.2.0';
+import { $, store, shuffle, sfx, confetti, topbar, certificate, playerName, esc } from './common.js?v=1.6.0';
 
 // 99 Asmaul Husna (urutan riwayat Tirmidzi yang umum diajarkan) dengan arti singkat yang dibuat unik per nama.
 const AH = [

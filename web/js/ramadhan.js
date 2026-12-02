@@ -1,4 +1,4 @@
-import { $, store, shuffle, sfx, confetti, topbar, ttsButton, certificate, playerName, esc, toast } from './common.js?v=1.2.0';
+import { $, store, shuffle, sfx, confetti, topbar, ttsButton, certificate, playerName, esc, toast } from './common.js?v=1.6.0';
 
 // [judul, materi (HTML), soal, [jawaban benar, pengecoh1, pengecoh2]]
 const DAYS = [
